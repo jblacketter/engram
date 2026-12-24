@@ -18,7 +18,9 @@ class Command(BaseCommand):
         parser.add_argument("--tags", type=str, default="", help="Comma-separated additional tags")
 
     def handle(self, *args, **options):
-        tags = [t.strip() for t in options["tags"].split(",") if t.strip()] if options["tags"] else []
+        tags = (
+            [t.strip() for t in options["tags"].split(",") if t.strip()] if options["tags"] else []
+        )
 
         if options["file"]:
             self._ingest_file(options["file"], options["source"], tags)

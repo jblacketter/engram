@@ -25,7 +25,7 @@ async def generate_report(days: int = 7) -> str:
     # Top tags across new memories
     tag_counts: Counter = Counter()
     for m in recent_memories:
-        for tag in (m.tags or []):
+        for tag in m.tags or []:
             tag_counts[tag] += 1
     top_tags = tag_counts.most_common(10)
 
@@ -43,9 +43,7 @@ async def generate_report(days: int = 7) -> str:
                 counter[entity] += 1
 
     # Most accessed in period
-    most_accessed = await sync_to_async(list)(
-        recent_qs.order_by("-access_count")[:5]
-    )
+    most_accessed = await sync_to_async(list)(recent_qs.order_by("-access_count")[:5])
 
     # Decay alerts: all memories with low decay
     decay_alerts = await sync_to_async(list)(
@@ -53,9 +51,9 @@ async def generate_report(days: int = 7) -> str:
     )
 
     # Date range
-    agg = await sync_to_async(
-        Memory.objects.aggregate
-    )(earliest=Min("created_at"), latest=Max("created_at"))
+    agg = await sync_to_async(Memory.objects.aggregate)(
+        earliest=Min("created_at"), latest=Max("created_at")
+    )
 
     # Build report
     lines = [
@@ -70,7 +68,9 @@ async def generate_report(days: int = 7) -> str:
     ]
 
     if source_counts:
-        lines.append(f"- **Sources:** {', '.join(f'{s} ({c})' for s, c in source_counts.most_common())}")
+        lines.append(
+            f"- **Sources:** {', '.join(f'{s} ({c})' for s, c in source_counts.most_common())}"
+        )
 
     if agg.get("earliest") and agg.get("latest"):
         lines.append(

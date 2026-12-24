@@ -28,8 +28,10 @@ def mock_embed():
 def agent_a(db):
     plain, key_hash = scoping.generate_key()
     agent = AgentKey.objects.create(
-        name="agent-a", key_hash=key_hash,
-        default_domain="domain-a", allowed_domains=["domain-a"],
+        name="agent-a",
+        key_hash=key_hash,
+        default_domain="domain-a",
+        allowed_domains=["domain-a"],
     )
     agent.plaintext = plain
     return agent
@@ -63,15 +65,15 @@ class TestVerifier:
         token = await EngramTokenVerifier().verify_token(agent_a.plaintext)
         assert token.claims == {"principal": "agent", "agent_id": str(agent_a.pk)}
         from asgiref.sync import sync_to_async
+
         await sync_to_async(agent_a.refresh_from_db)()
         assert agent_a.last_used_at is not None
 
     @pytest.mark.asyncio
     async def test_revoked_and_garbage_rejected(self, agent_a):
         from asgiref.sync import sync_to_async
-        await sync_to_async(
-            AgentKey.objects.filter(pk=agent_a.pk).update
-        )(is_active=False)
+
+        await sync_to_async(AgentKey.objects.filter(pk=agent_a.pk).update)(is_active=False)
         verifier = EngramTokenVerifier()
         assert await verifier.verify_token(agent_a.plaintext) is None
         assert await verifier.verify_token("egk_" + "x" * 43) is None
@@ -91,12 +93,11 @@ class TestVerifier:
     @pytest.mark.asyncio
     async def test_current_agent_revoked_raises(self, agent_a):
         from asgiref.sync import sync_to_async
-        await sync_to_async(
-            AgentKey.objects.filter(pk=agent_a.pk).update
-        )(is_active=False)
-        fake_access = type("T", (), {"claims": {
-            "principal": "agent", "agent_id": str(agent_a.pk)
-        }})()
+
+        await sync_to_async(AgentKey.objects.filter(pk=agent_a.pk).update)(is_active=False)
+        fake_access = type(
+            "T", (), {"claims": {"principal": "agent", "agent_id": str(agent_a.pk)}}
+        )()
         with patch(
             "fastmcp.server.dependencies.get_access_token",
             return_value=fake_access,
@@ -114,6 +115,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_store_injects_default_domain(self, agent_a):
         from mcp_server.tools.memory import store_memory
+
         with _as_agent("memory", agent_a):
             result = await store_memory.fn("scoped content")
         data = json.loads(result)
@@ -123,6 +125,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_store_outside_domain_rejected(self, agent_a):
         from mcp_server.tools.memory import store_memory
+
         with _as_agent("memory", agent_a):
             result = await store_memory.fn("sneaky", tags=["domain:domain-b"])
         assert "Scope error" in result
@@ -130,13 +133,12 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_get_update_delete_blocked_as_not_found(self, agent_a):
         from mcp_server.tools.memory import delete_memory, get_memory, update_memory
+
         _, mem_b, untagged = await _seed()
         with _as_agent("memory", agent_a):
             assert "not found" in await get_memory.fn(str(mem_b.id))
             assert "not found" in await get_memory.fn(str(untagged.id))
-            assert "not found" in await update_memory.fn(
-                str(mem_b.id), importance=0.9
-            )
+            assert "not found" in await update_memory.fn(str(mem_b.id), importance=0.9)
             assert "not found" in await delete_memory.fn(str(mem_b.id))
         # untouched
         assert (await memory_service.get_memory(mem_b.id)).importance == 0.5
@@ -144,6 +146,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_get_own_domain_allowed(self, agent_a):
         from mcp_server.tools.memory import get_memory
+
         mem_a, _, _ = await _seed()
         with _as_agent("memory", agent_a):
             result = await get_memory.fn(str(mem_a.id))
@@ -152,6 +155,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_search_brain_constrained(self, agent_a):
         from mcp_server.tools.search import search_brain
+
         with (
             _as_agent("search", agent_a),
             patch("mcp_server.tools.search.search_service") as svc,
@@ -166,6 +170,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_find_related_seed_blocked(self, agent_a):
         from mcp_server.tools.search import find_related
+
         _, mem_b, _ = await _seed()
         with _as_agent("search", agent_a):
             result = await find_related.fn(str(mem_b.id))
@@ -174,6 +179,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_list_recent_constrained(self, agent_a):
         from mcp_server.tools.search import list_recent_memories
+
         await _seed()
         with _as_agent("search", agent_a):
             result = await list_recent_memories.fn()
@@ -183,6 +189,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_get_stats_restricted(self, agent_a):
         from mcp_server.tools.stats import get_stats
+
         await _seed()
         with _as_agent("stats", agent_a):
             result = await get_stats.fn()
@@ -193,6 +200,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_list_domains_restricted(self, agent_a):
         from mcp_server.tools.domains import list_domains
+
         await _seed()
         with _as_agent("domains", agent_a):
             result = await list_domains.fn()
@@ -203,10 +211,9 @@ class TestToolEnforcement:
     async def test_ingest_rejected_outside_domain(self, agent_a):
         import base64
         from mcp_server.tools.ingest import ingest_file, store_from_url
+
         with _as_agent("ingest", agent_a):
-            result = await store_from_url.fn(
-                "https://example.com", tags=["domain:domain-b"]
-            )
+            result = await store_from_url.fn("https://example.com", tags=["domain:domain-b"])
             assert "Scope error" in result
             result = await ingest_file.fn(
                 content_base64=base64.b64encode(b"x").decode(),
@@ -218,6 +225,7 @@ class TestToolEnforcement:
     @pytest.mark.asyncio
     async def test_owner_unrestricted(self):
         from mcp_server.tools.stats import get_stats
+
         await _seed()
         # no patching: current_agent resolves to None (no request context)
         result = await get_stats.fn()

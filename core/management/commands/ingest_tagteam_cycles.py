@@ -18,7 +18,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--repo", required=True, help="Path to the target repository")
         parser.add_argument(
-            "--domain", default=None,
+            "--domain",
+            default=None,
             help="Domain slug for the summaries (default: repo directory name)",
         )
 
@@ -29,11 +30,13 @@ class Command(BaseCommand):
             raise SystemExit(1)
         report = async_to_sync(tagteam_ingest.ingest_repo)(repo, options["domain"])
         if report["files"] == 0:
-            self.stdout.write(self.style.WARNING(
-                f"no rendered exports found under {repo}/docs/handoffs/ — "
-                "they may be absent or stale; refresh with "
-                "`tagteam cycle render --phase <phase> --type <plan|impl>`"
-            ))
+            self.stdout.write(
+                self.style.WARNING(
+                    f"no rendered exports found under {repo}/docs/handoffs/ — "
+                    "they may be absent or stale; refresh with "
+                    "`tagteam cycle render --phase <phase> --type <plan|impl>`"
+                )
+            )
         for outcome in ("created", "updated", "skipped", "not_approved", "errors"):
             entries = report[outcome]
             self.stdout.write(f"{outcome}: {len(entries)}")

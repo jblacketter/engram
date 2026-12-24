@@ -51,9 +51,7 @@ class MemoryListCreateView(APIView):
         query.is_valid(raise_exception=True)
         params = query.validated_data
         try:
-            tags = scoping.constrain_read_tags(
-                request_agent(request), params.get("tags")
-            )
+            tags = scoping.constrain_read_tags(request_agent(request), params.get("tags"))
         except scoping.ScopeError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         memories = async_to_sync(memory_service.list_recent)(
@@ -70,9 +68,7 @@ class MemoryListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         try:
-            data["tags"] = scoping.check_write_tags(
-                request_agent(request), data.get("tags")
-            )
+            data["tags"] = scoping.check_write_tags(request_agent(request), data.get("tags"))
         except scoping.ScopeError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         try:
@@ -101,15 +97,11 @@ class MemoryDetailView(APIView):
 
     def get(self, request, pk):
         if self._out_of_scope(request, pk):
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         try:
             memory = async_to_sync(memory_service.get_memory)(pk)
         except Memory.DoesNotExist:
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(MemorySerializer(memory).data)
 
     def patch(self, request, pk):
@@ -121,9 +113,7 @@ class MemoryDetailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if self._out_of_scope(request, pk):
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         data = dict(serializer.validated_data)
         if "tags" in data:
             # Same write contract as create/ingest (and MCP update): agents
@@ -131,19 +121,13 @@ class MemoryDetailView(APIView):
             # tags update with no domain tag gets the default injected —
             # a row can never leave every agent scope via PATCH.
             try:
-                data["tags"] = scoping.check_write_tags(
-                    request_agent(request), data["tags"]
-                )
+                data["tags"] = scoping.check_write_tags(request_agent(request), data["tags"])
             except scoping.ScopeError as exc:
-                return Response(
-                    {"error": str(exc)}, status=status.HTTP_403_FORBIDDEN
-                )
+                return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         try:
             memory = async_to_sync(memory_service.update_memory)(pk, **data)
         except Memory.DoesNotExist:
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         except (httpx.ConnectError, httpx.ConnectTimeout):
             return Response(
                 {"error": "Embedding service unavailable."},
@@ -153,15 +137,11 @@ class MemoryDetailView(APIView):
 
     def delete(self, request, pk):
         if self._out_of_scope(request, pk):
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         try:
             async_to_sync(memory_service.delete_memory)(pk)
         except Memory.DoesNotExist:
-            return Response(
-                {"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -173,9 +153,9 @@ class SearchView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         try:
-            data["tags"] = scoping.constrain_read_tags(
-                request_agent(request), data.get("tags")
-            ) or None
+            data["tags"] = (
+                scoping.constrain_read_tags(request_agent(request), data.get("tags")) or None
+            )
         except scoping.ScopeError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         try:
@@ -196,18 +176,14 @@ class StatsView(APIView):
         qs = Memory.objects if agent is None else scoping.allowed_queryset(agent)
         total = qs.count()
         if total == 0:
-            return Response(
-                {"total": 0, "by_source": {}, "top_tags": [], "date_range": None}
-            )
+            return Response({"total": 0, "by_source": {}, "top_tags": [], "date_range": None})
 
         # Source breakdown
         source_rows = qs.values("source").annotate(count=Count("id"))
         by_source = {row["source"]: row["count"] for row in source_rows}
 
         # Date range
-        agg = qs.aggregate(
-            earliest=Min("created_at"), latest=Max("created_at")
-        )
+        agg = qs.aggregate(earliest=Min("created_at"), latest=Max("created_at"))
 
         # Tag frequency
         all_tags = qs.values_list("tags", flat=True)
@@ -215,9 +191,7 @@ class StatsView(APIView):
         for tags in all_tags:
             if isinstance(tags, list):
                 tag_counter.update(tags)
-        top_tags = [
-            {"tag": tag, "count": count} for tag, count in tag_counter.most_common(20)
-        ]
+        top_tags = [{"tag": tag, "count": count} for tag, count in tag_counter.most_common(20)]
 
         return Response(
             {
@@ -225,9 +199,7 @@ class StatsView(APIView):
                 "by_source": by_source,
                 "top_tags": top_tags,
                 "date_range": {
-                    "earliest": (
-                        agg["earliest"].isoformat() if agg["earliest"] else None
-                    ),
+                    "earliest": (agg["earliest"].isoformat() if agg["earliest"] else None),
                     "latest": agg["latest"].isoformat() if agg["latest"] else None,
                 },
             }
@@ -245,10 +217,7 @@ class TagsView(APIView):
         for tags in all_tags:
             if isinstance(tags, list):
                 tag_counter.update(tags)
-        result = [
-            {"tag": tag, "count": count}
-            for tag, count in tag_counter.most_common()
-        ]
+        result = [{"tag": tag, "count": count} for tag, count in tag_counter.most_common()]
         return Response(result)
 
 
@@ -378,33 +347,39 @@ class IngestBatchView(APIView):
         batch_items = []
         for item in items:
             if item["type"] == "url":
-                batch_items.append({
-                    "type": "url",
-                    "url": item.get("url", ""),
-                    "source": item.get("source", "url"),
-                    "tags": item.get("tags"),
-                    "importance": item.get("importance", 0.5),
-                })
+                batch_items.append(
+                    {
+                        "type": "url",
+                        "url": item.get("url", ""),
+                        "source": item.get("source", "url"),
+                        "tags": item.get("tags"),
+                        "importance": item.get("importance", 0.5),
+                    }
+                )
             elif item["type"] == "file":
                 import base64
 
                 try:
                     file_bytes = base64.b64decode(item.get("content_base64", ""))
                 except Exception:
-                    batch_items.append({
-                        "type": "file",
-                        "file_bytes": None,
-                        "filename": item.get("filename", ""),
-                    })
+                    batch_items.append(
+                        {
+                            "type": "file",
+                            "file_bytes": None,
+                            "filename": item.get("filename", ""),
+                        }
+                    )
                     continue
-                batch_items.append({
-                    "type": "file",
-                    "file_bytes": file_bytes,
-                    "filename": item.get("filename", ""),
-                    "source": item.get("source", "import"),
-                    "tags": item.get("tags"),
-                    "importance": item.get("importance", 0.5),
-                })
+                batch_items.append(
+                    {
+                        "type": "file",
+                        "file_bytes": file_bytes,
+                        "filename": item.get("filename", ""),
+                        "source": item.get("source", "import"),
+                        "tags": item.get("tags"),
+                        "importance": item.get("importance", 0.5),
+                    }
+                )
 
         from ingestion.batch_processor import process_batch
 
@@ -413,9 +388,11 @@ class IngestBatchView(APIView):
         succeeded = sum(1 for r in results if r["status"] == "ok")
         failed = sum(1 for r in results if r["status"] == "error")
 
-        return Response({
-            "total": len(results),
-            "succeeded": succeeded,
-            "failed": failed,
-            "results": results,
-        })
+        return Response(
+            {
+                "total": len(results),
+                "succeeded": succeeded,
+                "failed": failed,
+                "results": results,
+            }
+        )

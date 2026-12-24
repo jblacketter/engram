@@ -75,6 +75,7 @@ async def find_related(
         agent = await current_agent()
         if agent is not None:
             from asgiref.sync import sync_to_async
+
             seed_visible = await sync_to_async(
                 scoping.allowed_queryset(agent).filter(pk=uid).exists
             )()

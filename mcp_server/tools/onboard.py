@@ -72,14 +72,11 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
     # multibyte identity must not break the total byte cap) while its
     # heading and the fixed instructions stay intact.
     try:
-        identity_text = _clip(
-            identity_service.safe_read(root, "identity.md"), IDENTITY_CHARS
-        )
+        identity_text = _clip(identity_service.safe_read(root, "identity.md"), IDENTITY_CHARS)
     except identity_service.IdentityFileMissing:
         identity_text = None
         missing.append(
-            "no identity.md — the user should run `python manage.py "
-            "init_identity` and fill it in"
+            "no identity.md — the user should run `python manage.py init_identity` and fill it in"
         )
     except identity_service.IdentityFileError as exc:
         identity_text = None
@@ -90,9 +87,7 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
     # and bound it — it must not be able to break the header line or
     # inject document structure.
     if client_name:
-        printable = "".join(
-            ch if ch.isprintable() else " " for ch in client_name
-        )
+        printable = "".join(ch if ch.isprintable() else " " for ch in client_name)
         client_name = _sanitize(_clip(" ".join(printable.split()), 60))
     header = "# Engram onboarding" + (f" — {client_name}" if client_name else "")
     fixed_head = [header, CONVENTIONS]
@@ -107,18 +102,19 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
     variable: list[str] = []
     if identity_text:
         variable.append(
-            "## Who you are working with (the user's trusted instructions)\n"
-            + identity_text
+            "## Who you are working with (the user's trusted instructions)\n" + identity_text
         )
     if domain:
         variable.append(f"## Project: {domain}\n{REFERENCE_CAUTION}")
         try:
             variable.append(
                 "### Canonical project context\n"
-                + _sanitize(_clip(
-                    identity_service.safe_read(root, f"projects/{domain}.md"),
-                    PROJECT_CHARS,
-                ))
+                + _sanitize(
+                    _clip(
+                        identity_service.safe_read(root, f"projects/{domain}.md"),
+                        PROJECT_CHARS,
+                    )
+                )
             )
         except identity_service.IdentityFileMissing:
             missing.append(f"no projects/{domain}.md file")
@@ -130,8 +126,7 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
         )
         if status:
             variable.append(
-                "### Latest status snapshot\n"
-                + _sanitize(_clip(status[0].content, STATUS_CHARS))
+                "### Latest status snapshot\n" + _sanitize(_clip(status[0].content, STATUS_CHARS))
             )
         else:
             missing.append(f"no status snapshot for domain:{domain}")
@@ -146,14 +141,16 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
                 lines.append(f"- [{cp.created_at.date().isoformat()}] {snippet}")
             variable.append("\n".join(lines))
 
-    fixed_tail = ["## Next steps\n"
-                  "1. Write with tags [`domain:" + (domain or "<slug>") + "`, ...] "
-                  "per the conventions above.\n"
-                  "2. Status changes go propose→confirm→record (never store "
-                  "without the user's confirmation).\n"
-                  "3. Use the `/engram` skill or the `start_day` / "
-                  "`switch_project` / `end_session` / `weekly_review` MCP "
-                  "prompts for the daily loop."]
+    fixed_tail = [
+        "## Next steps\n"
+        "1. Write with tags [`domain:" + (domain or "<slug>") + "`, ...] "
+        "per the conventions above.\n"
+        "2. Status changes go propose→confirm→record (never store "
+        "without the user's confirmation).\n"
+        "3. Use the `/engram` skill or the `start_day` / "
+        "`switch_project` / `end_session` / `weekly_review` MCP "
+        "prompts for the daily loop."
+    ]
     if missing:
         fixed_tail.append("## Missing\n" + "\n".join(f"- {m}" for m in missing))
 
@@ -165,12 +162,7 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
 
     # Identity/project sections read directly after the header; the fixed
     # conventions, connection info, and next steps are never truncated.
-    parts = (
-        [fixed_head[0]]
-        + ([middle] if middle else [])
-        + fixed_head[1:]
-        + fixed_tail
-    )
+    parts = [fixed_head[0]] + ([middle] if middle else []) + fixed_head[1:] + fixed_tail
     return "\n\n".join(parts)
 
 
@@ -188,8 +180,13 @@ async def sync_identity() -> str:
     report = await identity_service.sync(root)
     lines = []
     for outcome in (
-        "created", "updated", "skipped", "orphaned",
-        "duplicates", "rejected", "errors",
+        "created",
+        "updated",
+        "skipped",
+        "orphaned",
+        "duplicates",
+        "rejected",
+        "errors",
     ):
         entries = report[outcome]
         lines.append(f"{outcome}: {len(entries)}")

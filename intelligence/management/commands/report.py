@@ -13,9 +13,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--days", type=int, default=7, help="Number of days to cover (default: 7)"
         )
-        parser.add_argument(
-            "--output", type=str, help="Write report to file (default: stdout)"
-        )
+        parser.add_argument("--output", type=str, help="Write report to file (default: stdout)")
 
     def handle(self, **options):
         days = options["days"]

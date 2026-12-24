@@ -12,6 +12,7 @@ from core.models import Memory
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_memory(**overrides):
     """Create a mock Memory instance with all serializer-required fields."""
     defaults = {
@@ -43,6 +44,7 @@ def client():
 # Health
 # ---------------------------------------------------------------------------
 
+
 class TestHealthView:
     def test_health_returns_ok(self, client):
         with patch("api.views.connection") as mock_conn:
@@ -56,6 +58,7 @@ class TestHealthView:
 # ---------------------------------------------------------------------------
 # Memory List + Create
 # ---------------------------------------------------------------------------
+
 
 class TestMemoryListCreateView:
     def test_list_memories_returns_200(self, client):
@@ -101,6 +104,7 @@ class TestMemoryListCreateView:
 # ---------------------------------------------------------------------------
 # Memory Detail
 # ---------------------------------------------------------------------------
+
 
 class TestMemoryDetailView:
     def test_get_memory_returns_200(self, client):
@@ -170,6 +174,7 @@ class TestMemoryDetailView:
 # Search
 # ---------------------------------------------------------------------------
 
+
 class TestSearchView:
     def test_search_returns_results(self, client):
         results = [
@@ -205,6 +210,7 @@ class TestSearchView:
 # ---------------------------------------------------------------------------
 # Stats
 # ---------------------------------------------------------------------------
+
 
 class TestStatsView:
     def test_stats_returns_counts(self, client):
@@ -242,6 +248,7 @@ class TestStatsView:
 # Tags
 # ---------------------------------------------------------------------------
 
+
 class TestTagsView:
     def test_tags_returns_tag_counts(self, client):
         with patch("api.views.Memory") as MockMemory:
@@ -262,6 +269,7 @@ class TestTagsView:
 # Memory list filters (daily-driver)
 # ---------------------------------------------------------------------------
 
+
 class TestMemoryListFilters:
     def _get(self, client, query):
         with patch("api.views.memory_service") as svc:
@@ -272,9 +280,7 @@ class TestMemoryListFilters:
     def test_default_params(self, client):
         response, list_recent = self._get(client, "")
         assert response.status_code == 200
-        list_recent.assert_called_once_with(
-            limit=20, source=None, tags=None, exclude_tags=None
-        )
+        list_recent.assert_called_once_with(limit=20, source=None, tags=None, exclude_tags=None)
 
     def test_tags_source_limit_passed_through(self, client):
         response, list_recent = self._get(

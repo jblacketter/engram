@@ -33,12 +33,11 @@ def mock_embed():
 # Scaffold
 # ---------------------------------------------------------------------------
 
+
 class TestScaffold:
     def test_creates_structure(self, tmp_path):
         created = scaffold(tmp_path)
-        assert set(created) == {
-            "identity.md", "context/example.md", "projects/example.md"
-        }
+        assert set(created) == {"identity.md", "context/example.md", "projects/example.md"}
         assert (tmp_path / "identity.md").is_file()
 
     def test_idempotent_never_overwrites(self, tmp_path):
@@ -52,6 +51,7 @@ class TestScaffold:
 # ---------------------------------------------------------------------------
 # Size / encoding contract
 # ---------------------------------------------------------------------------
+
 
 class TestReadFileChecked:
     def test_exactly_max_bytes_accepted(self, tmp_path):
@@ -76,6 +76,7 @@ class TestReadFileChecked:
 # Scan + slugs + containment
 # ---------------------------------------------------------------------------
 
+
 class TestScanFiles:
     def test_valid_layout(self, tmp_path):
         (tmp_path / "identity.md").write_text("me")
@@ -85,7 +86,9 @@ class TestScanFiles:
         (tmp_path / "projects" / "my-proj.md").write_text("p")
         files, rejected = scan_files(tmp_path)
         assert [f[0] for f in files] == [
-            "identity.md", "context/infra_notes.md", "projects/my-proj.md"
+            "identity.md",
+            "context/infra_notes.md",
+            "projects/my-proj.md",
         ]
         assert rejected == []
 
@@ -127,17 +130,17 @@ class TestScanFiles:
 # Local-only embedding
 # ---------------------------------------------------------------------------
 
+
 class TestLocalOnlyEmbedding:
     @pytest.mark.asyncio
     async def test_fallback_never_called_when_disallowed(self):
         from embeddings import registry
+
         with (
             patch.object(registry, "get_provider") as mock_primary,
             patch.object(registry, "get_fallback_provider") as mock_fallback,
         ):
-            mock_primary.return_value.embed = AsyncMock(
-                side_effect=httpx.ConnectError("down")
-            )
+            mock_primary.return_value.embed = AsyncMock(side_effect=httpx.ConnectError("down"))
             with pytest.raises(httpx.ConnectError):
                 await registry.embed("private text", allow_cloud_fallback=False)
             mock_fallback.assert_not_called()
@@ -145,13 +148,12 @@ class TestLocalOnlyEmbedding:
     @pytest.mark.asyncio
     async def test_fallback_still_works_by_default(self):
         from embeddings import registry
+
         with (
             patch.object(registry, "get_provider") as mock_primary,
             patch.object(registry, "get_fallback_provider") as mock_fallback,
         ):
-            mock_primary.return_value.embed = AsyncMock(
-                side_effect=httpx.ConnectError("down")
-            )
+            mock_primary.return_value.embed = AsyncMock(side_effect=httpx.ConnectError("down"))
             mock_fallback.return_value.embed = AsyncMock(return_value=FAKE_768)
             vector = await registry.embed("public text")
             assert vector == FAKE_768
@@ -160,6 +162,7 @@ class TestLocalOnlyEmbedding:
 # ---------------------------------------------------------------------------
 # Sync (database)
 # ---------------------------------------------------------------------------
+
 
 def _identity_dir(tmp_path, files: dict) -> "os.PathLike":
     for rel, content in files.items():
@@ -213,11 +216,13 @@ class TestSync:
     async def test_same_key_different_system_untouched(self, tmp_path):
         foreign = await memory_service.create_memory(
             "foreign importer row",
-            metadata={"provenance": {
-                "system": "other_importer",
-                "key": "identity:identity.md",
-                "sha256": "x",
-            }},
+            metadata={
+                "provenance": {
+                    "system": "other_importer",
+                    "key": "identity:identity.md",
+                    "sha256": "x",
+                }
+            },
         )
         root = _identity_dir(tmp_path, {"identity.md": "mine"})
 
@@ -229,6 +234,7 @@ class TestSync:
         assert len(r["pruned"]) == 1
 
         from asgiref.sync import sync_to_async
+
         still = await sync_to_async(Memory.objects.get)(pk=foreign.id)
         assert still.content == "foreign importer row"
 
@@ -239,11 +245,13 @@ class TestSync:
         # Manufacture a pre-existing duplicate
         dup = await memory_service.create_memory(
             "old duplicate",
-            metadata={"provenance": {
-                "system": PROVENANCE_SYSTEM,
-                "key": "identity:identity.md",
-                "sha256": "stale",
-            }},
+            metadata={
+                "provenance": {
+                    "system": PROVENANCE_SYSTEM,
+                    "key": "identity:identity.md",
+                    "sha256": "stale",
+                }
+            },
         )
         (root / "identity.md").write_text("v2")
 
@@ -252,6 +260,7 @@ class TestSync:
         assert len(r["duplicates"]) == 1
         assert not r["updated"] and not r["created"]
         from asgiref.sync import sync_to_async
+
         assert (await sync_to_async(Memory.objects.get)(pk=dup.id)).content == "old duplicate"
 
         # 2) repair: canonical kept (dup is newest by updated_at), extra deleted
@@ -299,6 +308,7 @@ class TestSync:
 # Hardening: safe_read, bounded I/O, scaffold containment
 # ---------------------------------------------------------------------------
 
+
 class TestSafeRead:
     def test_reads_contained_file(self, tmp_path):
         (tmp_path / "identity.md").write_text("me")
@@ -331,11 +341,10 @@ class TestBoundedRead:
         """If the file grows between stat and read, the bounded read's
         re-check still rejects it."""
         from types import SimpleNamespace
+
         f = tmp_path / "race.md"
         f.write_bytes(b"a" * (MAX_FILE_BYTES + 1))
-        with patch.object(
-            type(f), "stat", return_value=SimpleNamespace(st_size=10)
-        ):
+        with patch.object(type(f), "stat", return_value=SimpleNamespace(st_size=10)):
             with pytest.raises(IdentityFileError, match="exceeds"):
                 read_file_checked(f)
 

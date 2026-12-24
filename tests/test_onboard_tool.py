@@ -27,9 +27,7 @@ def identity_dir(tmp_path):
     (tmp_path / "identity.md").write_text(
         "# Identity\nI am Jack. House rule: always confirm before storing."
     )
-    (tmp_path / "projects" / "engram.md").write_text(
-        "# Project: engram\nSemantic memory system."
-    )
+    (tmp_path / "projects" / "engram.md").write_text("# Project: engram\nSemantic memory system.")
     with override_settings(ENGRAM_IDENTITY_DIR=str(tmp_path)):
         yield tmp_path
 
@@ -41,6 +39,7 @@ def _mock_lists(status=None, checkpoints=None):
         if tags and "type:checkpoint" in tags:
             return checkpoints or []
         return []
+
     return patch(
         "mcp_server.tools.onboard.memory_service.list_recent",
         AsyncMock(side_effect=list_recent),
@@ -72,11 +71,14 @@ class TestOnboardAgent:
 
     @pytest.mark.asyncio
     async def test_never_returns_secrets(self, identity_dir):
-        with override_settings(
-            REST_API_KEY="topsecret-rest-key-123",
-            MCP_API_KEY="topsecret-mcp-key-456",
-            OPENROUTER_API_KEY="sk-or-secret",
-        ), _mock_lists():
+        with (
+            override_settings(
+                REST_API_KEY="topsecret-rest-key-123",
+                MCP_API_KEY="topsecret-mcp-key-456",
+                OPENROUTER_API_KEY="sk-or-secret",
+            ),
+            _mock_lists(),
+        ):
             out = await onboard_agent.fn(domain="engram")
         assert "topsecret-rest-key-123" not in out
         assert "topsecret-mcp-key-456" not in out
@@ -132,9 +134,15 @@ class TestSyncIdentityTool:
     @pytest.mark.asyncio
     async def test_report_only_output(self, identity_dir):
         fake_report = {
-            "created": ["identity.md -> abc"], "updated": [], "skipped": [],
-            "orphaned": ["identity:old.md (id)"], "duplicates": [],
-            "rejected": [], "errors": [], "pruned": [], "repaired": [],
+            "created": ["identity.md -> abc"],
+            "updated": [],
+            "skipped": [],
+            "orphaned": ["identity:old.md (id)"],
+            "duplicates": [],
+            "rejected": [],
+            "errors": [],
+            "pruned": [],
+            "repaired": [],
         }
         with patch(
             "mcp_server.tools.onboard.identity_service.sync",
@@ -154,6 +162,7 @@ class TestOnboardHardening:
         root = tmp_path / "identity"
         root.mkdir()
         import os
+
         os.symlink(secret, root / "identity.md")
         with override_settings(ENGRAM_IDENTITY_DIR=str(root)), _mock_lists():
             out = await onboard_agent.fn()
@@ -168,6 +177,7 @@ class TestOnboardHardening:
         (root / "projects").mkdir(parents=True)
         (root / "identity.md").write_text("me")
         import os
+
         os.symlink(secret, root / "projects" / "engram.md")
         with override_settings(ENGRAM_IDENTITY_DIR=str(root)), _mock_lists():
             out = await onboard_agent.fn(domain="engram")
@@ -183,6 +193,7 @@ class TestOnboardHardening:
         root.mkdir()
         (root / "identity.md").write_text("me")
         import os
+
         os.symlink(outside, root / "projects")
         with override_settings(ENGRAM_IDENTITY_DIR=str(root)), _mock_lists():
             out = await onboard_agent.fn(domain="engram")
@@ -224,10 +235,7 @@ class TestOnboardHardening:
         # injected text may survive flattened INSIDE the header line, but
         # can never start a line (i.e. never becomes markdown structure)
         assert "\n## Injected section" not in out
-        assert not any(
-            line.startswith(("# Fake", "## Injected", "- item"))
-            for line in lines[1:]
-        )
+        assert not any(line.startswith(("# Fake", "## Injected", "- item")) for line in lines[1:])
         assert "\x00" not in out and "\r" not in out
         # body structure unchanged: next non-empty block is a legit section
         next_block = next(line for line in lines[1:] if line.strip())

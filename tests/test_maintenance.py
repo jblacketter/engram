@@ -35,13 +35,18 @@ class TestMaintenanceCommand:
 
     def test_digest_stored_as_memory_local_only(self, mock_embed):
         out = StringIO()
-        with patch(
-            "intelligence.management.commands.maintenance.run_decay",
-            new_callable=AsyncMock, return_value=[],
-        ), patch(
-            "intelligence.management.commands.maintenance.generate_report",
-            new_callable=AsyncMock, return_value="# Weekly digest\ncontent",
-        ) as report:
+        with (
+            patch(
+                "intelligence.management.commands.maintenance.run_decay",
+                new_callable=AsyncMock,
+                return_value=[],
+            ),
+            patch(
+                "intelligence.management.commands.maintenance.generate_report",
+                new_callable=AsyncMock,
+                return_value="# Weekly digest\ncontent",
+            ) as report,
+        ):
             call_command("maintenance", "--digest", "--days", "14", stdout=out)
 
         report.assert_called_once_with(days=14)
@@ -49,6 +54,7 @@ class TestMaintenanceCommand:
         assert mock_embed.call_args.kwargs["allow_cloud_fallback"] is False
 
         from asgiref.sync import async_to_sync
+
         rows = async_to_sync(memory_service.list_recent)(tags=["type:digest"])
         assert len(rows) == 1
         assert rows[0].source == "maintenance"
@@ -58,19 +64,24 @@ class TestMaintenanceCommand:
     def test_decay_failure_exits_nonzero(self):
         with patch(
             "intelligence.management.commands.maintenance.run_decay",
-            new_callable=AsyncMock, side_effect=RuntimeError("db down"),
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("db down"),
         ):
             with pytest.raises(SystemExit):
                 call_command("maintenance")
 
     def test_digest_failure_exits_nonzero(self):
-        with patch(
-            "intelligence.management.commands.maintenance.run_decay",
-            new_callable=AsyncMock, return_value=[],
-        ), patch(
-            "intelligence.management.commands.maintenance.generate_report",
-            new_callable=AsyncMock,
-            side_effect=httpx.ConnectError("ollama down"),
+        with (
+            patch(
+                "intelligence.management.commands.maintenance.run_decay",
+                new_callable=AsyncMock,
+                return_value=[],
+            ),
+            patch(
+                "intelligence.management.commands.maintenance.generate_report",
+                new_callable=AsyncMock,
+                side_effect=httpx.ConnectError("ollama down"),
+            ),
         ):
             with pytest.raises(SystemExit):
                 call_command("maintenance", "--digest")
@@ -80,17 +91,20 @@ class TestProviderSelection:
     def test_default_is_ollama(self):
         from embeddings import registry
         from embeddings.ollama_provider import OllamaProvider
+
         with override_settings(EMBEDDING_PROVIDER="ollama"):
             assert isinstance(registry.get_provider(), OllamaProvider)
 
     def test_openrouter_selectable(self):
         from embeddings import registry
         from embeddings.openrouter_provider import OpenRouterProvider
+
         with override_settings(EMBEDDING_PROVIDER="openrouter"):
             assert isinstance(registry.get_provider(), OpenRouterProvider)
 
     def test_unknown_provider_raises(self):
         from embeddings import registry
+
         with override_settings(EMBEDDING_PROVIDER="magic"):
             with pytest.raises(ImproperlyConfigured, match="magic"):
                 registry.get_provider()
@@ -101,10 +115,9 @@ class TestIdentitySyncCloudPrimaryRefusal:
     @pytest.mark.asyncio
     async def test_cloud_primary_refused_without_opt_in(self, tmp_path):
         from core.services import identity_service
+
         (tmp_path / "identity.md").write_text("private")
-        with override_settings(
-            EMBEDDING_PROVIDER="openrouter", ENGRAM_IDENTITY_CLOUD_EMBED=False
-        ):
+        with override_settings(EMBEDDING_PROVIDER="openrouter", ENGRAM_IDENTITY_CLOUD_EMBED=False):
             report = await identity_service.sync(tmp_path)
         assert any("refused" in e for e in report["errors"])
         assert not report["created"]
@@ -112,10 +125,9 @@ class TestIdentitySyncCloudPrimaryRefusal:
     @pytest.mark.asyncio
     async def test_cloud_primary_allowed_with_opt_in(self, tmp_path):
         from core.services import identity_service
+
         (tmp_path / "identity.md").write_text("private")
-        with override_settings(
-            EMBEDDING_PROVIDER="openrouter", ENGRAM_IDENTITY_CLOUD_EMBED=True
-        ):
+        with override_settings(EMBEDDING_PROVIDER="openrouter", ENGRAM_IDENTITY_CLOUD_EMBED=True):
             report = await identity_service.sync(tmp_path)
         assert len(report["created"]) == 1
 
@@ -128,6 +140,7 @@ class TestSchedulerCommandPropagatesFailure:
     def _scheduler_command(self):
         import yaml
         from pathlib import Path
+
         compose = yaml.safe_load(
             (Path(__file__).parent.parent / "docker-compose.prod.yml").read_text()
         )
@@ -139,6 +152,7 @@ class TestSchedulerCommandPropagatesFailure:
     def test_failing_maintenance_exits_loop_nonzero(self, tmp_path):
         import stat
         import subprocess
+
         script = self._scheduler_command()
         assert "|| echo" not in script  # the old masking pattern is gone
 
@@ -149,8 +163,11 @@ class TestSchedulerCommandPropagatesFailure:
         env = {"PATH": f"{tmp_path}:/usr/bin:/bin"}
 
         proc = subprocess.run(
-            ["sh", "-c", script], env=env,
-            capture_output=True, text=True, timeout=10,
+            ["sh", "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
         assert proc.returncode == 7  # failure propagated, loop did not continue
         assert "maintenance failed with exit 7" in proc.stderr
@@ -160,15 +177,13 @@ class TestSchedulerCommandPropagatesFailure:
         and a failure on a LATER iteration still exits the loop non-zero."""
         import stat
         import subprocess
+
         script = self._scheduler_command()
 
         state = tmp_path / "ran-once"
         stub = tmp_path / "python"
         stub.write_text(
-            "#!/bin/sh\n"
-            f"if [ -f '{state}' ]; then exit 7; fi\n"
-            f"touch '{state}'\n"
-            "exit 0\n"
+            f"#!/bin/sh\nif [ -f '{state}' ]; then exit 7; fi\ntouch '{state}'\nexit 0\n"
         )
         stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
         sleep_stub = tmp_path / "sleep"
@@ -177,8 +192,11 @@ class TestSchedulerCommandPropagatesFailure:
         env = {"PATH": f"{tmp_path}:/usr/bin:/bin"}
 
         proc = subprocess.run(
-            ["sh", "-c", script], env=env,
-            capture_output=True, text=True, timeout=10,
+            ["sh", "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
-        assert "SLEPT-86400" in proc.stdout   # success path reached the sleep
-        assert proc.returncode == 7           # later failure still propagated
+        assert "SLEPT-86400" in proc.stdout  # success path reached the sleep
+        assert proc.returncode == 7  # later failure still propagated

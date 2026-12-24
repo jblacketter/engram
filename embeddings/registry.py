@@ -32,9 +32,7 @@ def get_fallback_provider() -> EmbeddingProvider | None:
 def _validate_dimensions(vector: list[float]) -> list[float]:
     expected = settings.VECTOR_DIMENSIONS
     if len(vector) != expected:
-        raise ValueError(
-            f"Embedding dimension mismatch: got {len(vector)}, expected {expected}"
-        )
+        raise ValueError(f"Embedding dimension mismatch: got {len(vector)}, expected {expected}")
     return vector
 
 

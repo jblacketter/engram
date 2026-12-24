@@ -14,6 +14,7 @@ from core.models import Memory
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_memory(**overrides):
     """Create a mock Memory instance."""
     defaults = {
@@ -40,6 +41,7 @@ def _make_memory(**overrides):
 # store_memory
 # ---------------------------------------------------------------------------
 
+
 class TestStoreMemory:
     @pytest.mark.asyncio
     async def test_store_calls_service_and_returns_id(self):
@@ -47,6 +49,7 @@ class TestStoreMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.create_memory = AsyncMock(return_value=mem)
             from mcp_server.tools.memory import store_memory
+
             result = await store_memory.fn("Hello world")
 
             svc.create_memory.assert_called_once_with(
@@ -65,6 +68,7 @@ class TestStoreMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.create_memory = AsyncMock(return_value=mem)
             from mcp_server.tools.memory import store_memory
+
             await store_memory.fn("Content")
 
             call_kwargs = svc.create_memory.call_args.kwargs
@@ -75,6 +79,7 @@ class TestStoreMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.create_memory = AsyncMock(side_effect=httpx.ConnectError("refused"))
             from mcp_server.tools.memory import store_memory
+
             result = await store_memory.fn("Content")
 
             assert "unavailable" in result.lower()
@@ -84,6 +89,7 @@ class TestStoreMemory:
 # get_memory
 # ---------------------------------------------------------------------------
 
+
 class TestGetMemory:
     @pytest.mark.asyncio
     async def test_get_returns_memory_json(self):
@@ -91,6 +97,7 @@ class TestGetMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.get_memory = AsyncMock(return_value=mem)
             from mcp_server.tools.memory import get_memory
+
             result = await get_memory.fn(str(mem.id))
 
             data = json.loads(result)
@@ -102,6 +109,7 @@ class TestGetMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.get_memory = AsyncMock(side_effect=Memory.DoesNotExist)
             from mcp_server.tools.memory import get_memory
+
             result = await get_memory.fn(str(uuid.uuid4()))
 
             assert "not found" in result.lower()
@@ -109,6 +117,7 @@ class TestGetMemory:
     @pytest.mark.asyncio
     async def test_get_invalid_uuid(self):
         from mcp_server.tools.memory import get_memory
+
         result = await get_memory.fn("not-a-uuid")
         assert "invalid" in result.lower()
 
@@ -117,6 +126,7 @@ class TestGetMemory:
 # update_memory
 # ---------------------------------------------------------------------------
 
+
 class TestUpdateMemory:
     @pytest.mark.asyncio
     async def test_update_forwards_fields(self):
@@ -124,6 +134,7 @@ class TestUpdateMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.update_memory = AsyncMock(return_value=mem)
             from mcp_server.tools.memory import update_memory
+
             result = await update_memory.fn(str(mem.id), content="New content")
 
             svc.update_memory.assert_called_once_with(mem.id, content="New content")
@@ -133,6 +144,7 @@ class TestUpdateMemory:
     @pytest.mark.asyncio
     async def test_update_no_fields_returns_message(self):
         from mcp_server.tools.memory import update_memory
+
         result = await update_memory.fn(str(uuid.uuid4()))
         assert "no fields" in result.lower()
 
@@ -141,6 +153,7 @@ class TestUpdateMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.update_memory = AsyncMock(side_effect=Memory.DoesNotExist)
             from mcp_server.tools.memory import update_memory
+
             result = await update_memory.fn(str(uuid.uuid4()), content="X")
 
             assert "not found" in result.lower()
@@ -150,6 +163,7 @@ class TestUpdateMemory:
 # delete_memory
 # ---------------------------------------------------------------------------
 
+
 class TestDeleteMemory:
     @pytest.mark.asyncio
     async def test_delete_success(self):
@@ -157,6 +171,7 @@ class TestDeleteMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.delete_memory = AsyncMock()
             from mcp_server.tools.memory import delete_memory
+
             result = await delete_memory.fn(str(mid))
 
             assert "deleted" in result.lower()
@@ -166,6 +181,7 @@ class TestDeleteMemory:
         with patch("mcp_server.tools.memory.memory_service") as svc:
             svc.delete_memory = AsyncMock(side_effect=Memory.DoesNotExist)
             from mcp_server.tools.memory import delete_memory
+
             result = await delete_memory.fn(str(uuid.uuid4()))
 
             assert "not found" in result.lower()
@@ -174,6 +190,7 @@ class TestDeleteMemory:
 # ---------------------------------------------------------------------------
 # search_brain
 # ---------------------------------------------------------------------------
+
 
 class TestSearchBrain:
     @pytest.mark.asyncio
@@ -197,6 +214,7 @@ class TestSearchBrain:
         with patch("mcp_server.tools.search.search_service") as svc:
             svc.search = AsyncMock(return_value=results)
             from mcp_server.tools.search import search_brain
+
             result = await search_brain.fn("test query")
 
             svc.search.assert_called_once()
@@ -209,6 +227,7 @@ class TestSearchBrain:
         with patch("mcp_server.tools.search.search_service") as svc:
             svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import search_brain
+
             result = await search_brain.fn("nothing")
 
             assert "no matching" in result.lower()
@@ -218,6 +237,7 @@ class TestSearchBrain:
         with patch("mcp_server.tools.search.search_service") as svc:
             svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import search_brain
+
             await search_brain.fn("q", limit=5, tags=["a"], source="api", semantic_weight=0.8)
 
             call_kwargs = svc.search.call_args.kwargs
@@ -231,6 +251,7 @@ class TestSearchBrain:
 # find_related
 # ---------------------------------------------------------------------------
 
+
 class TestFindRelated:
     @pytest.mark.asyncio
     async def test_find_related_uses_semantic_weight_1(self):
@@ -242,6 +263,7 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import find_related
+
             await find_related.fn(str(mem.id))
 
             call_kwargs = search_svc.search.call_args.kwargs
@@ -253,18 +275,34 @@ class TestFindRelated:
         mem = _make_memory()
         other_id = uuid.uuid4()
         results = [
-            {"id": mem.id, "content": "self", "rrf_score": 0.02,
-             "source": "mcp", "tags": [], "metadata": {},
-             "importance": 0.5, "decay_factor": 1.0, "access_count": 0,
-             "last_accessed": None,
-             "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
-             "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc)},
-            {"id": other_id, "content": "related", "rrf_score": 0.01,
-             "source": "mcp", "tags": [], "metadata": {},
-             "importance": 0.5, "decay_factor": 1.0, "access_count": 0,
-             "last_accessed": None,
-             "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
-             "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc)},
+            {
+                "id": mem.id,
+                "content": "self",
+                "rrf_score": 0.02,
+                "source": "mcp",
+                "tags": [],
+                "metadata": {},
+                "importance": 0.5,
+                "decay_factor": 1.0,
+                "access_count": 0,
+                "last_accessed": None,
+                "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+                "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+            },
+            {
+                "id": other_id,
+                "content": "related",
+                "rrf_score": 0.01,
+                "source": "mcp",
+                "tags": [],
+                "metadata": {},
+                "importance": 0.5,
+                "decay_factor": 1.0,
+                "access_count": 0,
+                "last_accessed": None,
+                "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+                "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+            },
         ]
         with (
             patch("mcp_server.tools.search.memory_service") as mem_svc,
@@ -273,6 +311,7 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=results)
             from mcp_server.tools.search import find_related
+
             result = await find_related.fn(str(mem.id))
 
             data = json.loads(result)
@@ -292,6 +331,7 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import find_related
+
             await find_related.fn(str(mem.id))
 
             call_kwargs = search_svc.search.call_args.kwargs
@@ -308,6 +348,7 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import find_related
+
             await find_related.fn(str(mem.id), tags=["domain:qa"])
 
             call_kwargs = search_svc.search.call_args.kwargs
@@ -325,6 +366,7 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=[])
             from mcp_server.tools.search import find_related
+
             await find_related.fn(str(mem.id), source="aegis")
 
             call_kwargs = search_svc.search.call_args.kwargs
@@ -338,18 +380,34 @@ class TestFindRelated:
         mem = _make_memory(tags=["domain:qa"])
         other_id = uuid.uuid4()
         results = [
-            {"id": mem.id, "content": "self", "rrf_score": 0.02,
-             "source": "aegis", "tags": ["domain:qa"], "metadata": {},
-             "importance": 0.5, "decay_factor": 1.0, "access_count": 0,
-             "last_accessed": None,
-             "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
-             "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc)},
-            {"id": other_id, "content": "related", "rrf_score": 0.01,
-             "source": "aegis", "tags": ["domain:qa"], "metadata": {},
-             "importance": 0.5, "decay_factor": 1.0, "access_count": 0,
-             "last_accessed": None,
-             "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
-             "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc)},
+            {
+                "id": mem.id,
+                "content": "self",
+                "rrf_score": 0.02,
+                "source": "aegis",
+                "tags": ["domain:qa"],
+                "metadata": {},
+                "importance": 0.5,
+                "decay_factor": 1.0,
+                "access_count": 0,
+                "last_accessed": None,
+                "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+                "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+            },
+            {
+                "id": other_id,
+                "content": "related",
+                "rrf_score": 0.01,
+                "source": "aegis",
+                "tags": ["domain:qa"],
+                "metadata": {},
+                "importance": 0.5,
+                "decay_factor": 1.0,
+                "access_count": 0,
+                "last_accessed": None,
+                "created_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+                "updated_at": datetime(2026, 3, 3, tzinfo=timezone.utc),
+            },
         ]
         with (
             patch("mcp_server.tools.search.memory_service") as mem_svc,
@@ -358,9 +416,8 @@ class TestFindRelated:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=results)
             from mcp_server.tools.search import find_related
-            result = await find_related.fn(
-                str(mem.id), tags=["domain:qa"], source="aegis"
-            )
+
+            result = await find_related.fn(str(mem.id), tags=["domain:qa"], source="aegis")
 
             data = json.loads(result)
             ids = [r["id"] for r in data]
@@ -372,6 +429,7 @@ class TestFindRelated:
 # list_recent_memories
 # ---------------------------------------------------------------------------
 
+
 class TestListRecentMemories:
     @pytest.mark.asyncio
     async def test_list_recent_forwards_params(self):
@@ -379,11 +437,10 @@ class TestListRecentMemories:
         with patch("mcp_server.tools.search.memory_service") as svc:
             svc.list_recent = AsyncMock(return_value=mems)
             from mcp_server.tools.search import list_recent_memories
+
             result = await list_recent_memories.fn(limit=5, source="api")
 
-            svc.list_recent.assert_called_once_with(
-                limit=5, source="api", tags=None, after=None
-            )
+            svc.list_recent.assert_called_once_with(limit=5, source="api", tags=None, after=None)
             data = json.loads(result)
             assert len(data) == 2
 
@@ -392,6 +449,7 @@ class TestListRecentMemories:
         with patch("mcp_server.tools.search.memory_service") as svc:
             svc.list_recent = AsyncMock(return_value=[])
             from mcp_server.tools.search import list_recent_memories
+
             result = await list_recent_memories.fn()
 
             assert "no memories" in result.lower()
@@ -403,6 +461,7 @@ class TestListRecentMemories:
         with patch("mcp_server.tools.search.memory_service") as svc:
             svc.list_recent = AsyncMock(return_value=[])
             from mcp_server.tools.search import list_recent_memories
+
             await list_recent_memories.fn()
 
             call_kwargs = svc.list_recent.call_args.kwargs
@@ -415,6 +474,7 @@ class TestListRecentMemories:
         with patch("mcp_server.tools.search.memory_service") as svc:
             svc.list_recent = AsyncMock(return_value=mems)
             from mcp_server.tools.search import list_recent_memories
+
             await list_recent_memories.fn(tags=["domain:qa"])
 
             call_kwargs = svc.list_recent.call_args.kwargs
@@ -425,6 +485,7 @@ class TestListRecentMemories:
 # ---------------------------------------------------------------------------
 # get_stats
 # ---------------------------------------------------------------------------
+
 
 class TestGetStats:
     @pytest.mark.asyncio
@@ -440,6 +501,7 @@ class TestGetStats:
                 )
 
                 from mcp_server.tools.stats import get_stats
+
                 result = await get_stats.fn()
 
                 data = json.loads(result)
@@ -457,9 +519,7 @@ class TestGetStats:
                 {"source": "mcp", "count": 30},
                 {"source": "api", "count": 12},
             ]
-            MockMemory.objects.aggregate = MagicMock(
-                return_value={"earliest": now, "latest": now}
-            )
+            MockMemory.objects.aggregate = MagicMock(return_value={"earliest": now, "latest": now})
             MockMemory.objects.values_list.return_value = [
                 ["python", "django"],
                 ["python"],
@@ -472,6 +532,7 @@ class TestGetStats:
             )
 
             from mcp_server.tools.stats import get_stats
+
             result = await get_stats.fn()
 
             data = json.loads(result)
@@ -482,6 +543,7 @@ class TestGetStats:
 # ---------------------------------------------------------------------------
 # Decimal serialization regression tests
 # ---------------------------------------------------------------------------
+
 
 class TestDecimalSerialization:
     def test_serialize_results_handles_decimal_rrf_score(self):
@@ -532,6 +594,7 @@ class TestDecimalSerialization:
         with patch("mcp_server.tools.search.search_service") as svc:
             svc.search = AsyncMock(return_value=results)
             from mcp_server.tools.search import search_brain
+
             result = await search_brain.fn("test")
 
             # Should produce valid JSON without TypeError
@@ -566,6 +629,7 @@ class TestDecimalSerialization:
             mem_svc.get_memory = AsyncMock(return_value=mem)
             search_svc.search = AsyncMock(return_value=results)
             from mcp_server.tools.search import find_related
+
             result = await find_related.fn(str(mem.id))
 
             data = json.loads(result)
@@ -575,6 +639,7 @@ class TestDecimalSerialization:
 # ---------------------------------------------------------------------------
 # list_domains (daily-driver)
 # ---------------------------------------------------------------------------
+
 
 class TestListDomains:
     @pytest.mark.asyncio
@@ -595,6 +660,7 @@ class TestListDomains:
             )
 
             from mcp_server.tools.domains import list_domains
+
             result = await list_domains.fn()
 
         data = json.loads(result)
@@ -615,6 +681,7 @@ class TestListDomains:
             )
 
             from mcp_server.tools.domains import list_domains
+
             result = await list_domains.fn()
 
         assert result == "No domains found."
@@ -624,19 +691,20 @@ class TestListDomains:
 # list_recent_memories `after` argument (daily-driver)
 # ---------------------------------------------------------------------------
 
+
 class TestListRecentMemoriesAfter:
     @pytest.mark.asyncio
     async def test_after_parsed_and_forwarded_utc(self):
         from datetime import datetime as dt, timezone as tz
+
         with patch(
             "mcp_server.tools.search.memory_service.list_recent",
             new_callable=AsyncMock,
         ) as mock_list:
             mock_list.return_value = []
             from mcp_server.tools.search import list_recent_memories
-            result = await list_recent_memories.fn(
-                tags=["domain:eng"], after="2026-07-04"
-            )
+
+            result = await list_recent_memories.fn(tags=["domain:eng"], after="2026-07-04")
 
         assert result == "No memories found."
         mock_list.assert_called_once_with(
@@ -649,12 +717,14 @@ class TestListRecentMemoriesAfter:
     @pytest.mark.asyncio
     async def test_after_preserves_explicit_timezone(self):
         from datetime import datetime as dt, timedelta, timezone as tz
+
         with patch(
             "mcp_server.tools.search.memory_service.list_recent",
             new_callable=AsyncMock,
         ) as mock_list:
             mock_list.return_value = []
             from mcp_server.tools.search import list_recent_memories
+
             await list_recent_memories.fn(after="2026-07-04T10:00:00-07:00")
 
         passed = mock_list.call_args[1]["after"]
@@ -667,6 +737,7 @@ class TestListRecentMemoriesAfter:
             new_callable=AsyncMock,
         ) as mock_list:
             from mcp_server.tools.search import list_recent_memories
+
             result = await list_recent_memories.fn(after="last tuesday")
 
         assert "Invalid 'after' value" in result
@@ -680,6 +751,7 @@ class TestListRecentMemoriesAfter:
         ) as mock_list:
             mock_list.return_value = []
             from mcp_server.tools.search import list_recent_memories
+
             await list_recent_memories.fn()
 
         assert mock_list.call_args[1]["after"] is None
