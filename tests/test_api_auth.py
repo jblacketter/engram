@@ -45,6 +45,7 @@ def _make_memory(**overrides):
 # Secured mode
 # ---------------------------------------------------------------------------
 
+
 class TestSecuredMode:
     @pytest.fixture(autouse=True)
     def _secured_mode(self):
@@ -95,6 +96,7 @@ class TestSecuredMode:
 # Dev mode
 # ---------------------------------------------------------------------------
 
+
 class TestDevMode:
     @pytest.fixture(autouse=True)
     def _dev_mode(self):
@@ -117,6 +119,7 @@ class TestDevMode:
 # ---------------------------------------------------------------------------
 # Session auth (secured mode)
 # ---------------------------------------------------------------------------
+
 
 class TestSessionAuth:
     @pytest.fixture(autouse=True)

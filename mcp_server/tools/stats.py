@@ -31,9 +31,7 @@ async def get_stats() -> str:
     by_source = {row["source"]: row["count"] for row in source_rows}
 
     # Date range
-    agg = await sync_to_async(
-        qs.aggregate
-    )(earliest=Min("created_at"), latest=Max("created_at"))
+    agg = await sync_to_async(qs.aggregate)(earliest=Min("created_at"), latest=Max("created_at"))
 
     # Tag frequency — aggregate from JSONField in Python
     all_memories = await sync_to_async(list)(qs.values_list("tags", flat=True))
@@ -43,12 +41,14 @@ async def get_stats() -> str:
             tag_counter.update(tags)
     top_tags = [{"tag": tag, "count": count} for tag, count in tag_counter.most_common(20)]
 
-    return json.dumps({
-        "total": total,
-        "by_source": by_source,
-        "top_tags": top_tags,
-        "date_range": {
-            "earliest": agg["earliest"].isoformat() if agg["earliest"] else None,
-            "latest": agg["latest"].isoformat() if agg["latest"] else None,
-        },
-    })
+    return json.dumps(
+        {
+            "total": total,
+            "by_source": by_source,
+            "top_tags": top_tags,
+            "date_range": {
+                "earliest": agg["earliest"].isoformat() if agg["earliest"] else None,
+                "latest": agg["latest"].isoformat() if agg["latest"] else None,
+            },
+        }
+    )

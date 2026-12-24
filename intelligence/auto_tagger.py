@@ -14,7 +14,7 @@ SYSTEM_PROMPT = (
     "You are a tag extraction assistant. Given a piece of text, extract 3 to 8 concise, "
     "lowercase tags that capture the key topics. Return a JSON object with a single key "
     '"tags" whose value is an array of strings. Each tag should be a single word or '
-    "hyphenated compound (e.g. \"machine-learning\"). Do not include generic words like "
+    'hyphenated compound (e.g. "machine-learning"). Do not include generic words like '
     '"information", "topic", or "note".'
 )
 

@@ -32,12 +32,14 @@ async def process_batch(
                     tags=item.get("tags"),
                     importance=item.get("importance", 0.5),
                 )
-                results.append({
-                    "index": i,
-                    "type": "file",
-                    "status": "ok",
-                    "memories_created": len(item_results),
-                })
+                results.append(
+                    {
+                        "index": i,
+                        "type": "file",
+                        "status": "ok",
+                        "memories_created": len(item_results),
+                    }
+                )
             elif item_type == "url":
                 item_results = await scrape_url(
                     url=item["url"],
@@ -45,26 +47,32 @@ async def process_batch(
                     tags=item.get("tags"),
                     importance=item.get("importance", 0.5),
                 )
-                results.append({
-                    "index": i,
-                    "type": "url",
-                    "status": "ok",
-                    "memories_created": len(item_results),
-                })
+                results.append(
+                    {
+                        "index": i,
+                        "type": "url",
+                        "status": "ok",
+                        "memories_created": len(item_results),
+                    }
+                )
             else:
-                results.append({
+                results.append(
+                    {
+                        "index": i,
+                        "type": item_type,
+                        "status": "error",
+                        "error": f"Unknown item type: {item_type}",
+                    }
+                )
+        except Exception as exc:
+            results.append(
+                {
                     "index": i,
                     "type": item_type,
                     "status": "error",
-                    "error": f"Unknown item type: {item_type}",
-                })
-        except Exception as exc:
-            results.append({
-                "index": i,
-                "type": item_type,
-                "status": "error",
-                "error": str(exc),
-            })
+                    "error": str(exc),
+                }
+            )
 
         if on_progress:
             on_progress(i + 1, total)

@@ -51,7 +51,9 @@ def chunk_text(
             # Paragraph itself exceeds max_chars — split on sentence boundaries
             if current:
                 chunks.append(current.strip())
-                overlap_prefix = current[-overlap:] if overlap > 0 and len(current) > overlap else ""
+                overlap_prefix = (
+                    current[-overlap:] if overlap > 0 and len(current) > overlap else ""
+                )
                 current = overlap_prefix
             else:
                 current = ""

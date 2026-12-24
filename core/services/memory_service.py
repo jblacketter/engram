@@ -45,15 +45,13 @@ async def create_memory(
 
 async def get_memory(memory_id: UUID) -> Memory:
     """Retrieve a memory and atomically increment access_count."""
-    await sync_to_async(
-        Memory.objects.filter(pk=memory_id).update
-    )(access_count=F("access_count") + 1, last_accessed=datetime.now(timezone.utc))
+    await sync_to_async(Memory.objects.filter(pk=memory_id).update)(
+        access_count=F("access_count") + 1, last_accessed=datetime.now(timezone.utc)
+    )
     return await sync_to_async(Memory.objects.get)(pk=memory_id)
 
 
-async def update_memory(
-    memory_id: UUID, allow_cloud_fallback: bool = True, **fields
-) -> Memory:
+async def update_memory(memory_id: UUID, allow_cloud_fallback: bool = True, **fields) -> Memory:
     """Update a memory. Re-embeds if content changes.
 
     Embedding happens before any field is written, so an embed failure
@@ -74,9 +72,7 @@ async def update_memory(
 
 
 async def delete_memory(memory_id: UUID) -> None:
-    count, _ = await sync_to_async(
-        Memory.objects.filter(pk=memory_id).delete
-    )()
+    count, _ = await sync_to_async(Memory.objects.filter(pk=memory_id).delete)()
     if count == 0:
         raise Memory.DoesNotExist
 

@@ -27,12 +27,16 @@ def agents(db):
     plain_a, hash_a = scoping.generate_key()
     plain_b, hash_b = scoping.generate_key()
     AgentKey.objects.create(
-        name="agent-a", key_hash=hash_a,
-        default_domain="domain-a", allowed_domains=["domain-a"],
+        name="agent-a",
+        key_hash=hash_a,
+        default_domain="domain-a",
+        allowed_domains=["domain-a"],
     )
     AgentKey.objects.create(
-        name="agent-b", key_hash=hash_b,
-        default_domain="domain-b", allowed_domains=["domain-b"],
+        name="agent-b",
+        key_hash=hash_b,
+        default_domain="domain-b",
+        allowed_domains=["domain-b"],
     )
     return plain_a, plain_b
 
@@ -83,9 +87,7 @@ class TestAuth:
 class TestWriteScoping:
     def test_agent_write_injects_default_domain(self, agents):
         plain_a, _ = agents
-        response = _client(plain_a).post(
-            "/api/memories/", {"content": "from A"}, format="json"
-        )
+        response = _client(plain_a).post("/api/memories/", {"content": "from A"}, format="json")
         assert response.status_code == 201
         assert "domain:domain-a" in response.data["tags"]
 
@@ -99,9 +101,7 @@ class TestWriteScoping:
         assert response.status_code == 403
 
     def test_anonymous_write_unchanged(self, db):
-        response = _client().post(
-            "/api/memories/", {"content": "no tags"}, format="json"
-        )
+        response = _client().post("/api/memories/", {"content": "no tags"}, format="json")
         assert response.status_code == 201
         assert response.data["tags"] == []
 
@@ -119,6 +119,7 @@ class TestWriteScoping:
 class TestReadScoping:
     def test_cross_domain_invisibility_all_surfaces(self, agents):
         from asgiref.sync import async_to_sync
+
         plain_a, plain_b = agents
         mem_a, mem_b, untagged = async_to_sync(_seed)()
         client_b = _client(plain_b)
@@ -137,9 +138,12 @@ class TestReadScoping:
         assert client_b.get(f"/api/memories/{mem_b.id}/").status_code == 200
 
         # update/delete out of scope -> 404
-        assert client_b.patch(
-            f"/api/memories/{mem_a.id}/", {"importance": 0.9}, format="json"
-        ).status_code == 404
+        assert (
+            client_b.patch(
+                f"/api/memories/{mem_a.id}/", {"importance": 0.9}, format="json"
+            ).status_code
+            == 404
+        )
         assert client_b.delete(f"/api/memories/{mem_a.id}/").status_code == 404
 
         # stats: only domain-b counted
@@ -154,6 +158,7 @@ class TestReadScoping:
 
     def test_owner_sees_everything(self, agents):
         from asgiref.sync import async_to_sync
+
         async_to_sync(_seed)()
         listing = _client().get("/api/memories/")  # anonymous/owner surface
         assert len(listing.data) == 3
@@ -164,9 +169,7 @@ class TestReadScoping:
         plain_a, _ = agents
         with patch("api.views.search_service") as svc:
             svc.search = AsyncMock(return_value=[])
-            response = _client(plain_a).post(
-                "/api/search/", {"query": "x"}, format="json"
-            )
+            response = _client(plain_a).post("/api/search/", {"query": "x"}, format="json")
             assert response.status_code == 200
             assert svc.search.call_args.kwargs["tags"] == ["domain:domain-a"]
 
@@ -184,6 +187,7 @@ class TestPatchTagEnforcement:
 
     def _mem_a(self):
         from asgiref.sync import async_to_sync
+
         return async_to_sync(memory_service.create_memory)(
             "A's memory", tags=["domain:domain-a", "type:note"]
         )

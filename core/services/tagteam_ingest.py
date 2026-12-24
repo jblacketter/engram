@@ -92,8 +92,13 @@ def _matches(key: str):
 async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
     """Ingest approved cycles from one repo's rendered exports."""
     report = {
-        "created": [], "updated": [], "skipped": [],
-        "not_approved": [], "malformed_lines": 0, "errors": [], "files": 0,
+        "created": [],
+        "updated": [],
+        "skipped": [],
+        "not_approved": [],
+        "malformed_lines": 0,
+        "errors": [],
+        "files": 0,
     }
     repo = repo.resolve()
     slug = domain or normalize_domain(repo.name)
@@ -132,8 +137,10 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
         metadata = {
             "provenance": {"system": PROVENANCE_SYSTEM, "key": key, "sha256": sha},
             "tagteam": {
-                "phase": phase, "cycle_type": ctype,
-                "rounds": len(rounds), "source_file": relpath,
+                "phase": phase,
+                "cycle_type": ctype,
+                "rounds": len(rounds),
+                "source_file": relpath,
             },
         }
         tags = [f"domain:{slug}", "type:cycle-summary"]
@@ -142,8 +149,10 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
             matches = await sync_to_async(_matches)(key)
             if not matches:
                 memory = await memory_service.create_memory(
-                    content=content, source="tagteam",
-                    tags=tags, metadata=metadata,
+                    content=content,
+                    source="tagteam",
+                    tags=tags,
+                    metadata=metadata,
                 )
                 report["created"].append(f"{path.name} -> {memory.id}")
             else:
@@ -153,7 +162,10 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
                     report["skipped"].append(path.name)
                 else:
                     await memory_service.update_memory(
-                        existing.id, content=content, tags=tags, metadata=metadata,
+                        existing.id,
+                        content=content,
+                        tags=tags,
+                        metadata=metadata,
                     )
                     report["updated"].append(f"{path.name} -> {existing.id}")
         except Exception as exc:

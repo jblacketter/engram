@@ -17,11 +17,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "--digest", action="store_true",
+            "--digest",
+            action="store_true",
             help="Also generate the digest report and store it as a memory",
         )
         parser.add_argument(
-            "--days", type=int, default=7,
+            "--days",
+            type=int,
+            default=7,
             help="Digest window in days (default 7)",
         )
 

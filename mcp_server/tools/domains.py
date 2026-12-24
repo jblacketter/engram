@@ -24,15 +24,13 @@ async def list_domains() -> str:
     counter = Counter()
     for tags in all_tags:
         if isinstance(tags, list):
-            counter.update(
-                t for t in tags if isinstance(t, str) and t.startswith("domain:")
-            )
+            counter.update(t for t in tags if isinstance(t, str) and t.startswith("domain:"))
     if not counter:
         return "No domains found."
     data = [
-        {"domain": tag[len("domain:"):], "count": count}
+        {"domain": tag[len("domain:") :], "count": count}
         for tag, count in counter.most_common()
-        if allowed is None or tag[len("domain:"):] in allowed
+        if allowed is None or tag[len("domain:") :] in allowed
     ]
     if not data:
         return "No domains found."

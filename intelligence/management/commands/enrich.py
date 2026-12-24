@@ -15,7 +15,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--id", type=str, help="Enrich a single memory by UUID")
         parser.add_argument(
-            "--all", action="store_true",
+            "--all",
+            action="store_true",
             help="Enrich unenriched memories (empty tags or missing entities)",
         )
         parser.add_argument("--source", type=str, help="Enrich memories from a specific source")
@@ -38,9 +39,7 @@ class Command(BaseCommand):
         elif source:
             memories = Memory.objects.filter(source=source)
         elif enrich_all:
-            memories = Memory.objects.filter(
-                Q(tags=[]) | ~Q(metadata__has_key="entities")
-            )
+            memories = Memory.objects.filter(Q(tags=[]) | ~Q(metadata__has_key="entities"))
         else:
             self.stderr.write("Specify --id, --all, or --source")
             return

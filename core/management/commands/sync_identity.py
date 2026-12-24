@@ -13,24 +13,25 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "--prune", action="store_true",
+            "--prune",
+            action="store_true",
             help="Delete orphaned identity_sync records (files removed from "
-                 "the identity directory). Restricted to identity-sync "
-                 "provenance rows; never touches organic memories.",
+            "the identity directory). Restricted to identity-sync "
+            "provenance rows; never touches organic memories.",
         )
         parser.add_argument(
-            "--repair-duplicates", action="store_true",
+            "--repair-duplicates",
+            action="store_true",
             help="For files with multiple identity_sync rows, keep the "
-                 "canonical row (latest updated_at) and delete the extras. "
-                 "Content update happens on the next ordinary sync.",
+            "canonical row (latest updated_at) and delete the extras. "
+            "Content update happens on the next ordinary sync.",
         )
 
     def handle(self, *args, **options):
         root = identity_service.identity_root()
         if not root.is_dir():
             self.stderr.write(
-                f"identity directory not found: {root} — run "
-                "`python manage.py init_identity` first"
+                f"identity directory not found: {root} — run `python manage.py init_identity` first"
             )
             raise SystemExit(1)
         report = async_to_sync(identity_service.sync)(
@@ -39,8 +40,15 @@ class Command(BaseCommand):
             repair_duplicates=options["repair_duplicates"],
         )
         for outcome in (
-            "created", "updated", "skipped", "orphaned",
-            "duplicates", "rejected", "errors", "pruned", "repaired",
+            "created",
+            "updated",
+            "skipped",
+            "orphaned",
+            "duplicates",
+            "rejected",
+            "errors",
+            "pruned",
+            "repaired",
         ):
             entries = report[outcome]
             self.stdout.write(f"{outcome}: {len(entries)}")

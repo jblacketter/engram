@@ -19,9 +19,11 @@ class TestProcessBatch:
             mock_scrape.return_value = [
                 {"id": "mem-1", "chunk_index": 0, "status": "ok"},
             ]
-            results = await process_batch([
-                {"type": "url", "url": "https://example.com"},
-            ])
+            results = await process_batch(
+                [
+                    {"type": "url", "url": "https://example.com"},
+                ]
+            )
 
         assert len(results) == 1
         assert results[0]["status"] == "ok"
@@ -35,9 +37,11 @@ class TestProcessBatch:
                 {"id": "mem-1", "chunk_index": 0, "status": "ok"},
                 {"id": "mem-2", "chunk_index": 1, "status": "ok"},
             ]
-            results = await process_batch([
-                {"type": "file", "file_bytes": b"content", "filename": "test.txt"},
-            ])
+            results = await process_batch(
+                [
+                    {"type": "file", "file_bytes": b"content", "filename": "test.txt"},
+                ]
+            )
 
         assert len(results) == 1
         assert results[0]["status"] == "ok"
@@ -45,9 +49,11 @@ class TestProcessBatch:
 
     @pytest.mark.asyncio
     async def test_handles_unknown_type(self):
-        results = await process_batch([
-            {"type": "unknown"},
-        ])
+        results = await process_batch(
+            [
+                {"type": "unknown"},
+            ]
+        )
         assert len(results) == 1
         assert results[0]["status"] == "error"
         assert "Unknown item type" in results[0]["error"]
@@ -56,9 +62,11 @@ class TestProcessBatch:
     async def test_handles_item_errors_gracefully(self):
         with patch("ingestion.batch_processor.scrape_url", new_callable=AsyncMock) as mock_scrape:
             mock_scrape.side_effect = ValueError("Network error")
-            results = await process_batch([
-                {"type": "url", "url": "https://bad.example.com"},
-            ])
+            results = await process_batch(
+                [
+                    {"type": "url", "url": "https://bad.example.com"},
+                ]
+            )
 
         assert len(results) == 1
         assert results[0]["status"] == "error"
@@ -73,10 +81,12 @@ class TestProcessBatch:
             mock_scrape.return_value = [{"id": "m1", "chunk_index": 0, "status": "ok"}]
             mock_ingest.side_effect = ValueError("Bad file")
 
-            results = await process_batch([
-                {"type": "url", "url": "https://example.com"},
-                {"type": "file", "file_bytes": b"bad", "filename": "bad.txt"},
-            ])
+            results = await process_batch(
+                [
+                    {"type": "url", "url": "https://example.com"},
+                    {"type": "file", "file_bytes": b"bad", "filename": "bad.txt"},
+                ]
+            )
 
         assert len(results) == 2
         assert results[0]["status"] == "ok"

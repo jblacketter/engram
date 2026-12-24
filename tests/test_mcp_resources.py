@@ -66,10 +66,22 @@ class TestReads:
 
 
 class TestValidation:
-    @pytest.mark.parametrize("bad", [
-        "..", "../secret", "a/b", "/etc/passwd", "%2e%2e", "café",
-        "a\\b", "UPPER", "dot.dot", "", "a b",
-    ])
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            "..",
+            "../secret",
+            "a/b",
+            "/etc/passwd",
+            "%2e%2e",
+            "café",
+            "a\\b",
+            "UPPER",
+            "dot.dot",
+            "",
+            "a b",
+        ],
+    )
     def test_domain_slugs_rejected(self, identity_dir, bad):
         out = _fn(resources.project_context)(bad)
         assert "Invalid domain slug" in out

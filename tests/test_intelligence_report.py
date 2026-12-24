@@ -57,12 +57,14 @@ class TestGenerateReport:
 
             await memory_service.create_memory(
                 content="Sarah works on Engram",
-                metadata={"entities": {
-                    "people": ["Sarah"],
-                    "projects": ["Engram"],
-                    "organizations": [],
-                    "technologies": [],
-                }},
+                metadata={
+                    "entities": {
+                        "people": ["Sarah"],
+                        "projects": ["Engram"],
+                        "organizations": [],
+                        "technologies": [],
+                    }
+                },
             )
 
         report = await generate_report(days=7)

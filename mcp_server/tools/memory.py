@@ -17,9 +17,7 @@ async def _agent_blocked(uid) -> bool:
     agent = await current_agent()
     if agent is None:
         return False
-    return not await sync_to_async(
-        scoping.allowed_queryset(agent).filter(pk=uid).exists
-    )()
+    return not await sync_to_async(scoping.allowed_queryset(agent).filter(pk=uid).exists)()
 
 
 @mcp.tool()
@@ -60,17 +58,19 @@ async def get_memory(memory_id: str) -> str:
         return f"Scope error: {exc}"
     try:
         mem = await memory_service.get_memory(uid)
-        return json.dumps({
-            "id": str(mem.id),
-            "content": mem.content,
-            "source": mem.source,
-            "tags": mem.tags,
-            "metadata": mem.metadata,
-            "importance": mem.importance,
-            "access_count": mem.access_count,
-            "created_at": mem.created_at.isoformat(),
-            "updated_at": mem.updated_at.isoformat(),
-        })
+        return json.dumps(
+            {
+                "id": str(mem.id),
+                "content": mem.content,
+                "source": mem.source,
+                "tags": mem.tags,
+                "metadata": mem.metadata,
+                "importance": mem.importance,
+                "access_count": mem.access_count,
+                "created_at": mem.created_at.isoformat(),
+                "updated_at": mem.updated_at.isoformat(),
+            }
+        )
     except Memory.DoesNotExist:
         return f"Memory {memory_id} not found."
 
@@ -104,9 +104,7 @@ async def update_memory(
         if await _agent_blocked(uid):
             return f"Memory {memory_id} not found."
         if "tags" in fields:
-            fields["tags"] = scoping.check_write_tags(
-                await current_agent(), fields["tags"]
-            )
+            fields["tags"] = scoping.check_write_tags(await current_agent(), fields["tags"])
     except scoping.ScopeError as exc:
         return f"Scope error: {exc}"
 

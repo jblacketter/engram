@@ -57,28 +57,40 @@ class TestComputeDecayFactor:
         created = now - timedelta(days=30)
 
         score_low = compute_decay_factor(
-            importance=0.5, created_at=created, last_accessed=created,
-            access_count=0, now=now,
+            importance=0.5,
+            created_at=created,
+            last_accessed=created,
+            access_count=0,
+            now=now,
         )
         score_high = compute_decay_factor(
-            importance=0.5, created_at=created, last_accessed=created,
-            access_count=20, now=now,
+            importance=0.5,
+            created_at=created,
+            last_accessed=created,
+            access_count=20,
+            now=now,
         )
         assert score_high > score_low
 
     def test_clamped_to_unit_range(self):
         now = datetime(2026, 3, 3, tzinfo=timezone.utc)
         score = compute_decay_factor(
-            importance=1.0, created_at=now, last_accessed=now,
-            access_count=100, now=now,
+            importance=1.0,
+            created_at=now,
+            last_accessed=now,
+            access_count=100,
+            now=now,
         )
         assert 0.0 <= score <= 1.0
 
     def test_zero_importance_gives_zero(self):
         now = datetime(2026, 3, 3, tzinfo=timezone.utc)
         score = compute_decay_factor(
-            importance=0.0, created_at=now, last_accessed=now,
-            access_count=10, now=now,
+            importance=0.0,
+            created_at=now,
+            last_accessed=now,
+            access_count=10,
+            now=now,
         )
         assert score == 0.0
 

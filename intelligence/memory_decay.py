@@ -48,11 +48,13 @@ async def run_decay(dry_run: bool = False) -> list[dict]:
         )
 
         if abs(new_decay - old_decay) > 1e-6:
-            changes.append({
-                "id": str(memory.id),
-                "old": round(old_decay, 4),
-                "new": round(new_decay, 4),
-            })
+            changes.append(
+                {
+                    "id": str(memory.id),
+                    "old": round(old_decay, 4),
+                    "new": round(new_decay, 4),
+                }
+            )
             if not dry_run:
                 memory.decay_factor = new_decay
                 to_update.append(memory)

@@ -33,15 +33,21 @@ async def import_vault(
     for md_file in md_files:
         try:
             note_results = await _import_note(
-                md_file, vault, source, importance, extra_tags or [],
+                md_file,
+                vault,
+                source,
+                importance,
+                extra_tags or [],
             )
             results.extend(note_results)
         except Exception as exc:
-            results.append({
-                "file": str(md_file.relative_to(vault)),
-                "status": "error",
-                "error": str(exc),
-            })
+            results.append(
+                {
+                    "file": str(md_file.relative_to(vault)),
+                    "status": "error",
+                    "error": str(exc),
+                }
+            )
 
     return results
 
@@ -90,11 +96,13 @@ async def _import_note(
             metadata=metadata,
             importance=importance,
         )
-        results.append({
-            "file": relative,
-            "id": str(memory.id),
-            "status": "ok",
-        })
+        results.append(
+            {
+                "file": relative,
+                "id": str(memory.id),
+                "status": "ok",
+            }
+        )
 
     return results
 
@@ -110,7 +118,7 @@ def _parse_frontmatter(text: str) -> tuple[dict, str]:
         return {}, text
 
     fm_text = match.group(1)
-    body = text[match.end():]
+    body = text[match.end() :]
 
     frontmatter: dict = {}
     for line in fm_text.split("\n"):

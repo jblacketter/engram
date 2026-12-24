@@ -29,7 +29,14 @@ class TestEnrichAllSelection:
         self._create_memory(
             "Fully enriched memory",
             tags=["python", "django"],
-            metadata={"entities": {"people": ["Alice"], "projects": [], "organizations": [], "technologies": []}},
+            metadata={
+                "entities": {
+                    "people": ["Alice"],
+                    "projects": [],
+                    "organizations": [],
+                    "technologies": [],
+                }
+            },
         )
 
         out = StringIO()
@@ -54,7 +61,14 @@ class TestEnrichAllSelection:
         self._create_memory(
             "Has entities but no tags",
             tags=[],
-            metadata={"entities": {"people": [], "projects": [], "organizations": [], "technologies": ["python"]}},
+            metadata={
+                "entities": {
+                    "people": [],
+                    "projects": [],
+                    "organizations": [],
+                    "technologies": ["python"],
+                }
+            },
         )
 
         out = StringIO()
@@ -105,7 +119,9 @@ class TestEnrichAllSelection:
         self._create_memory(
             "Already enriched",
             tags=["done"],
-            metadata={"entities": {"people": [], "projects": [], "organizations": [], "technologies": []}},
+            metadata={
+                "entities": {"people": [], "projects": [], "organizations": [], "technologies": []}
+            },
         )
         # Unenriched (no tags, no entities) — should be selected
         self._create_memory("Needs enrichment", tags=[], metadata={})

@@ -23,11 +23,13 @@ async def store_from_url(
         return f"Scope error: {exc}"
     try:
         results = await scrape_url(url=url, tags=tags, importance=importance)
-        return json.dumps({
-            "status": "ok",
-            "memories_created": len(results),
-            "results": results,
-        })
+        return json.dumps(
+            {
+                "status": "ok",
+                "memories_created": len(results),
+                "results": results,
+            }
+        )
     except SSRFError as exc:
         return f"SSRF validation failed: {exc}"
     except Exception as exc:
@@ -58,10 +60,12 @@ async def ingest_file(
             tags=tags,
             importance=importance,
         )
-        return json.dumps({
-            "status": "ok",
-            "memories_created": len(results),
-            "results": results,
-        })
+        return json.dumps(
+            {
+                "status": "ok",
+                "memories_created": len(results),
+                "results": results,
+            }
+        )
     except Exception as exc:
         return f"Error ingesting file: {exc}"

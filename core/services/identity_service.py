@@ -130,9 +130,7 @@ def read_file_checked(path: Path) -> str:
     except OSError as exc:
         raise IdentityFileError(f"{path.name}: unreadable ({type(exc).__name__})") from exc
     if len(raw) > MAX_FILE_BYTES:
-        raise IdentityFileError(
-            f"{path.name}: exceeds the {MAX_FILE_BYTES}-byte limit"
-        )
+        raise IdentityFileError(f"{path.name}: exceeds the {MAX_FILE_BYTES}-byte limit")
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -225,8 +223,7 @@ def _matches(system: str, key: str):
 def _orphan_rows(current_keys: set[str]):
     rows = Memory.objects.filter(metadata__provenance__system=PROVENANCE_SYSTEM)
     return [
-        m for m in rows
-        if (m.metadata or {}).get("provenance", {}).get("key") not in current_keys
+        m for m in rows if (m.metadata or {}).get("provenance", {}).get("key") not in current_keys
     ]
 
 
@@ -241,9 +238,15 @@ async def sync(
     flags False) never deletes anything.
     """
     report = {
-        "created": [], "updated": [], "skipped": [], "orphaned": [],
-        "duplicates": [], "rejected": [], "errors": [],
-        "pruned": [], "repaired": [],
+        "created": [],
+        "updated": [],
+        "skipped": [],
+        "orphaned": [],
+        "duplicates": [],
+        "rejected": [],
+        "errors": [],
+        "pruned": [],
+        "repaired": [],
     }
     allow_cloud = bool(getattr(settings, "ENGRAM_IDENTITY_CLOUD_EMBED", False))
 
@@ -278,21 +281,21 @@ async def sync(
                 extras = matches[1:]
                 for extra in extras:
                     await sync_to_async(extra.delete)()
-                report["repaired"].append(
-                    f"{relpath}: kept {matches[0].id}, deleted {len(extras)}"
-                )
+                report["repaired"].append(f"{relpath}: kept {matches[0].id}, deleted {len(extras)}")
                 # Contract: repair only deletes extras; the content update
                 # happens on the next ordinary sync of the canonical row.
                 continue
             # Skip ALL mutation for this file until explicit repair
-            report["duplicates"].append(
-                f"{relpath}: {len(matches)} rows share this provenance"
-            )
+            report["duplicates"].append(f"{relpath}: {len(matches)} rows share this provenance")
             continue
 
-        metadata = {"provenance": {
-            "system": PROVENANCE_SYSTEM, "key": key, "sha256": sha,
-        }}
+        metadata = {
+            "provenance": {
+                "system": PROVENANCE_SYSTEM,
+                "key": key,
+                "sha256": sha,
+            }
+        }
         try:
             if not matches:
                 memory = await memory_service.create_memory(
