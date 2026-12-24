@@ -1,0 +1,21 @@
+{
+  "state": "approved",
+  "ready_for": null,
+  "round": 1,
+  "phase": "automations-and-polish",
+  "type": "plan",
+  "lead": "claude",
+  "reviewer": "codex",
+  "date": "2026-07-12",
+  "baseline": {
+    "sha": "6ff21ab5faa97bb08916b2cd3c303b181f81a2cb",
+    "dirty_paths": [
+      " M docs/handoffs/agent-scoping_impl_rounds.jsonl",
+      " M docs/handoffs/agent-scoping_impl_status.json",
+      "?? .tagteam/",
+      "?? handoff-state.json"
+    ],
+    "captured_at": "2026-07-12T08:15:09.438750+00:00",
+    "source": "plan-init"
+  }
+}
