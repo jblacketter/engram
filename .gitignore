@@ -43,3 +43,6 @@ backups/
 
 # Handoff state (local orchestration)
 .handoff-session.json
+.handoff-state.tmp
+handoff-state.json
+/.tagteam/

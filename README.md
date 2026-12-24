@@ -343,7 +343,8 @@ This starts PostgreSQL, Ollama (with GPU support), Django (gunicorn), the MCP se
 | [Docker Setup](docs/setup-docker.md) | Local and production Docker guide |
 | [Supabase Setup](docs/setup-supabase.md) | Cloud PostgreSQL with Supabase |
 | [Schema](docs/schema.md) | Database schema deep dive |
-| [Workflows](docs/workflows.md) | Daily capture and search patterns |
+| [Daily Driver](docs/daily-driver.md) | Daily loop, tag conventions, identity, agent keys, automations |
+| [Tagteam Workflow](docs/workflows.md) | Lead/reviewer process used to develop engram |
 | [Extending](docs/extending.md) | Adding providers, tools, and importers |
 | [Windows LAN Deploy](docs/deploy-windows-lan.md) | Deploy on a Windows server for home LAN access |
 | [Troubleshooting](docs/troubleshooting.md) | Common issues and fixes |

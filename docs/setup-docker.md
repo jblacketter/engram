@@ -161,7 +161,7 @@ If it returns your stored memory, everything is working.
 
 ## Identity directory in containers
 
-The identity directory (`ENGRAM_IDENTITY_DIR`, see `docs/workflows.md`) is
+The identity directory (`ENGRAM_IDENTITY_DIR`, see `docs/daily-driver.md`) is
 a host-owned git repo. Containers must mount it **read-only**:
 
 ```yaml

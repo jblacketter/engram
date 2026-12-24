@@ -100,7 +100,7 @@ directory name → cwd basename.
   checkpoints per project and proposes status updates.
 
 Conventions (tags, status snapshot contract) are documented in
-`docs/workflows.md`.
+`docs/daily-driver.md`.
 
 ## New machine / new agent onboarding
 

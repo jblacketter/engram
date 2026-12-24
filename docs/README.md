@@ -89,7 +89,7 @@ There are two main ways to build this. Choose based on your comfort level and ne
 - [Embedding Providers](embedding-providers.md)
 - [Connecting Multiple AI Tools](connecting-clients.md)
 - [Database Schema Deep Dive](schema.md)
-- [Daily Workflows and Capture Patterns](workflows.md)
+- [Daily Workflows and Capture Patterns](daily-driver.md)
 - [Extending Your Brain](extending.md)
 - [Troubleshooting](troubleshooting.md)
 - [Resources and Links](resources.md)
