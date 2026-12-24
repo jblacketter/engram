@@ -95,9 +95,17 @@ def build_hybrid_query(
     )
 
     columns = [
-        "id", "content", "source", "tags", "metadata",
-        "importance", "decay_factor", "access_count",
-        "last_accessed", "created_at", "updated_at",
+        "id",
+        "content",
+        "source",
+        "tags",
+        "metadata",
+        "importance",
+        "decay_factor",
+        "access_count",
+        "last_accessed",
+        "created_at",
+        "updated_at",
         "rrf_score",
     ]
 

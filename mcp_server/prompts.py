@@ -26,13 +26,9 @@ def start_day(domains: list[str] | None = None) -> str:
     """Morning orientation: surface each project's status, blockers, and
     next actions."""
     if domains:
-        discovery = (
-            "Use these domains: " + ", ".join(domains) + "."
-        )
+        discovery = "Use these domains: " + ", ".join(domains) + "."
     else:
-        discovery = (
-            "First call `list_domains` to enumerate all project domains."
-        )
+        discovery = "First call `list_domains` to enumerate all project domains."
     return f"""Give me a start-of-day briefing across my projects.
 
 {discovery}

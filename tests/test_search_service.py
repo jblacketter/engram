@@ -103,9 +103,18 @@ class TestHybridSearch:
         if results:
             r = results[0]
             expected_keys = {
-                "id", "content", "source", "tags", "metadata",
-                "importance", "decay_factor", "access_count",
-                "last_accessed", "created_at", "updated_at", "rrf_score",
+                "id",
+                "content",
+                "source",
+                "tags",
+                "metadata",
+                "importance",
+                "decay_factor",
+                "access_count",
+                "last_accessed",
+                "created_at",
+                "updated_at",
+                "rrf_score",
             }
             assert set(r.keys()) == expected_keys
 

@@ -61,7 +61,7 @@ def read_marker(path):
     except OSError:
         return None
     if line.startswith("domain="):
-        return normalize_slug(line[len("domain="):])
+        return normalize_slug(line[len("domain=") :])
     return None
 
 
@@ -183,7 +183,8 @@ def main():
         timeout = float(os.environ.get("ENGRAM_HOOK_TIMEOUT", "1.5"))
 
         status = fetch_memories(
-            api_url, api_key,
+            api_url,
+            api_key,
             {"tags": f"domain:{domain},type:project-status", "limit": 1},
             timeout,
         )
@@ -191,9 +192,13 @@ def main():
         # document chunks — ingested web/file content is the highest
         # prompt-injection risk and is retrievable explicitly via search.
         recents = fetch_memories(
-            api_url, api_key,
-            {"tags": f"domain:{domain}",
-             "exclude_tags": "type:project-status,ingested", "limit": 5},
+            api_url,
+            api_key,
+            {
+                "tags": f"domain:{domain}",
+                "exclude_tags": "type:project-status,ingested",
+                "limit": 5,
+            },
             timeout,
         )
         if not status and not recents:

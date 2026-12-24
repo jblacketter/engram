@@ -29,15 +29,12 @@ class Command(BaseCommand):
         new_avg = sum(c["new"] for c in changes) / len(changes)
 
         for change in changes[:20]:
-            self.stdout.write(
-                f"  {change['id']}: {change['old']:.4f} -> {change['new']:.4f}"
-            )
+            self.stdout.write(f"  {change['id']}: {change['old']:.4f} -> {change['new']:.4f}")
 
         if len(changes) > 20:
             self.stdout.write(f"  ... and {len(changes) - 20} more")
 
         action = "Would update" if dry_run else "Updated"
         self.stdout.write(
-            f"\n{action} {len(changes)} memories. "
-            f"Avg decay: {old_avg:.4f} -> {new_avg:.4f}"
+            f"\n{action} {len(changes)} memories. Avg decay: {old_avg:.4f} -> {new_avg:.4f}"
         )

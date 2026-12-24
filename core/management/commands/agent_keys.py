@@ -23,9 +23,10 @@ class Command(BaseCommand):
         create.add_argument("name")
         create.add_argument("--default-domain", required=True)
         create.add_argument(
-            "--allow", action="append", default=[],
-            help="Additional allowed domain (repeatable); the default "
-                 "domain is always allowed.",
+            "--allow",
+            action="append",
+            default=[],
+            help="Additional allowed domain (repeatable); the default domain is always allowed.",
         )
 
         revoke = sub.add_parser("revoke")
@@ -51,17 +52,15 @@ class Command(BaseCommand):
                 raise CommandError(f"key {name!r} already exists (revoke it first)")
             plaintext, key_hash = scoping.generate_key()
             AgentKey.objects.create(
-                name=name, key_hash=key_hash,
-                default_domain=default, allowed_domains=allowed,
+                name=name,
+                key_hash=key_hash,
+                default_domain=default,
+                allowed_domains=allowed,
             )
             self.stdout.write(f"created agent key {name!r}")
             self.stdout.write(f"  default domain: {default}")
             self.stdout.write(f"  allowed domains: {', '.join(allowed)}")
-            self.stdout.write(
-                self.style.WARNING(
-                    f"  key (shown once, store it now): {plaintext}"
-                )
-            )
+            self.stdout.write(self.style.WARNING(f"  key (shown once, store it now): {plaintext}"))
         elif action == "revoke":
             updated = AgentKey.objects.filter(name=options["name"]).update(is_active=False)
             if not updated:

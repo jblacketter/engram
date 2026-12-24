@@ -60,7 +60,7 @@ def _domain_tags(tags: list[str] | None) -> list[str]:
 
 
 def _domains(tags: list[str] | None) -> set[str]:
-    return {t[len(DOMAIN_TAG_PREFIX):] for t in _domain_tags(tags)}
+    return {t[len(DOMAIN_TAG_PREFIX) :] for t in _domain_tags(tags)}
 
 
 def check_write_tags(agent: AgentKey | None, tags: list[str] | None):
@@ -77,9 +77,7 @@ def check_write_tags(agent: AgentKey | None, tags: list[str] | None):
         return tags + [f"{DOMAIN_TAG_PREFIX}{agent.default_domain}"]
     outside = requested - set(agent.allowed_domains)
     if outside:
-        raise ScopeError(
-            f"domain(s) not allowed for this key: {', '.join(sorted(outside))}"
-        )
+        raise ScopeError(f"domain(s) not allowed for this key: {', '.join(sorted(outside))}")
     return tags
 
 
@@ -96,9 +94,7 @@ def constrain_read_tags(agent: AgentKey | None, tags: list[str] | None):
         return tags + [f"{DOMAIN_TAG_PREFIX}{agent.default_domain}"]
     outside = requested - set(agent.allowed_domains)
     if outside:
-        raise ScopeError(
-            f"domain(s) not allowed for this key: {', '.join(sorted(outside))}"
-        )
+        raise ScopeError(f"domain(s) not allowed for this key: {', '.join(sorted(outside))}")
     return tags
 
 

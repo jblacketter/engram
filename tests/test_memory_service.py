@@ -159,16 +159,10 @@ class TestListRecent:
 
     @pytest.mark.asyncio
     async def test_list_recent_combines_source_and_tags(self):
-        await memory_service.create_memory(
-            "QA from aegis", source="aegis", tags=["domain:qa"]
-        )
-        await memory_service.create_memory(
-            "QA from manual", source="manual", tags=["domain:qa"]
-        )
+        await memory_service.create_memory("QA from aegis", source="aegis", tags=["domain:qa"])
+        await memory_service.create_memory("QA from manual", source="manual", tags=["domain:qa"])
 
-        results = await memory_service.list_recent(
-            source="aegis", tags=["domain:qa"]
-        )
+        results = await memory_service.list_recent(source="aegis", tags=["domain:qa"])
         assert len(results) == 1
         assert results[0].source == "aegis"
 
@@ -182,6 +176,7 @@ class TestListRecentFilterChain:
 
     def _mock_qs(self):
         from unittest.mock import MagicMock
+
         qs = MagicMock(name="qs")
         qs.order_by.return_value = qs
         qs.filter.return_value = qs
@@ -191,11 +186,14 @@ class TestListRecentFilterChain:
     @pytest.mark.asyncio
     async def test_list_recent_no_args_applies_no_filter(self):
         from unittest.mock import AsyncMock, patch
+
         qs = self._mock_qs()
         with (
             patch("core.services.memory_service.Memory") as MockMem,
-            patch("core.services.memory_service.sync_to_async",
-                  return_value=AsyncMock(return_value=[])),
+            patch(
+                "core.services.memory_service.sync_to_async",
+                return_value=AsyncMock(return_value=[]),
+            ),
         ):
             MockMem.objects = qs
             await memory_service.list_recent()
@@ -206,29 +204,35 @@ class TestListRecentFilterChain:
     @pytest.mark.asyncio
     async def test_list_recent_tags_applies_tags_contains(self):
         from unittest.mock import AsyncMock, patch
+
         qs = self._mock_qs()
         with (
             patch("core.services.memory_service.Memory") as MockMem,
-            patch("core.services.memory_service.sync_to_async",
-                  return_value=AsyncMock(return_value=[])),
+            patch(
+                "core.services.memory_service.sync_to_async",
+                return_value=AsyncMock(return_value=[]),
+            ),
         ):
             MockMem.objects = qs
             await memory_service.list_recent(tags=["domain:qa"])
 
             calls = qs.filter.call_args_list
-            assert any(
-                c.kwargs == {"tags__contains": ["domain:qa"]} for c in calls
-            ), f"Expected tags__contains filter; got {calls}"
+            assert any(c.kwargs == {"tags__contains": ["domain:qa"]} for c in calls), (
+                f"Expected tags__contains filter; got {calls}"
+            )
             assert not any("source" in c.kwargs for c in calls)
 
     @pytest.mark.asyncio
     async def test_list_recent_source_only_does_not_apply_tags_filter(self):
         from unittest.mock import AsyncMock, patch
+
         qs = self._mock_qs()
         with (
             patch("core.services.memory_service.Memory") as MockMem,
-            patch("core.services.memory_service.sync_to_async",
-                  return_value=AsyncMock(return_value=[])),
+            patch(
+                "core.services.memory_service.sync_to_async",
+                return_value=AsyncMock(return_value=[]),
+            ),
         ):
             MockMem.objects = qs
             await memory_service.list_recent(source="aegis")
@@ -240,33 +244,35 @@ class TestListRecentFilterChain:
     @pytest.mark.asyncio
     async def test_list_recent_source_and_tags_applies_both_filters(self):
         from unittest.mock import AsyncMock, patch
+
         qs = self._mock_qs()
         with (
             patch("core.services.memory_service.Memory") as MockMem,
-            patch("core.services.memory_service.sync_to_async",
-                  return_value=AsyncMock(return_value=[])),
+            patch(
+                "core.services.memory_service.sync_to_async",
+                return_value=AsyncMock(return_value=[]),
+            ),
         ):
             MockMem.objects = qs
-            await memory_service.list_recent(
-                source="aegis", tags=["domain:qa"]
-            )
+            await memory_service.list_recent(source="aegis", tags=["domain:qa"])
 
             calls = qs.filter.call_args_list
             assert qs.filter.call_count == 2
             assert any(c.kwargs == {"source": "aegis"} for c in calls)
-            assert any(
-                c.kwargs == {"tags__contains": ["domain:qa"]} for c in calls
-            )
+            assert any(c.kwargs == {"tags__contains": ["domain:qa"]} for c in calls)
 
     @pytest.mark.asyncio
     async def test_list_recent_empty_tags_list_skipped(self):
         """Defensive: tags=[] is falsy, so no tags filter should be added."""
         from unittest.mock import AsyncMock, patch
+
         qs = self._mock_qs()
         with (
             patch("core.services.memory_service.Memory") as MockMem,
-            patch("core.services.memory_service.sync_to_async",
-                  return_value=AsyncMock(return_value=[])),
+            patch(
+                "core.services.memory_service.sync_to_async",
+                return_value=AsyncMock(return_value=[]),
+            ),
         ):
             MockMem.objects = qs
             await memory_service.list_recent(tags=[])
@@ -283,9 +289,7 @@ class TestListRecentDailyDriverFilters:
         await memory_service.create_memory(
             "Status snapshot", tags=["domain:eng", "type:project-status"]
         )
-        await memory_service.create_memory(
-            "Checkpoint", tags=["domain:eng", "type:checkpoint"]
-        )
+        await memory_service.create_memory("Checkpoint", tags=["domain:eng", "type:checkpoint"])
         await memory_service.create_memory("Note", tags=["domain:eng"])
 
         results = await memory_service.list_recent(
@@ -325,7 +329,5 @@ class TestListRecentDailyDriverFilters:
         await memory_service.create_memory("Other", tags=["domain:qa"])
         cutoff = datetime.now(tz.utc) - timedelta(days=1)
 
-        results = await memory_service.list_recent(
-            tags=["domain:eng"], after=cutoff
-        )
+        results = await memory_service.list_recent(tags=["domain:eng"], after=cutoff)
         assert {m.content for m in results} == {"Tagged"}

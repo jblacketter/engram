@@ -39,7 +39,8 @@ class TestScopingPrimitives:
         agent = _agent()
         assert scoping.check_write_tags(agent, None) == ["domain:domain-a"]
         assert scoping.check_write_tags(agent, ["type:note"]) == [
-            "type:note", "domain:domain-a",
+            "type:note",
+            "domain:domain-a",
         ]
 
     def test_write_allows_named_allowed_domain(self):
@@ -55,9 +56,7 @@ class TestScopingPrimitives:
     def test_read_defaults_to_default_domain(self):
         agent = _agent(allowed=["domain-a", "domain-x"])
         assert scoping.constrain_read_tags(agent, None) == ["domain:domain-a"]
-        assert scoping.constrain_read_tags(agent, ["domain:domain-x"]) == [
-            "domain:domain-x"
-        ]
+        assert scoping.constrain_read_tags(agent, ["domain:domain-x"]) == ["domain:domain-x"]
 
     def test_read_rejects_outside_domain(self):
         agent = _agent()
@@ -82,8 +81,10 @@ class TestKeyResolution:
     def test_resolve_valid_key(self):
         plaintext, key_hash = scoping.generate_key()
         AgentKey.objects.create(
-            name="tool-a", key_hash=key_hash,
-            default_domain="domain-a", allowed_domains=["domain-a"],
+            name="tool-a",
+            key_hash=key_hash,
+            default_domain="domain-a",
+            allowed_domains=["domain-a"],
         )
         agent = scoping.resolve_agent_key(plaintext)
         assert agent is not None and agent.name == "tool-a"
@@ -91,8 +92,11 @@ class TestKeyResolution:
     def test_resolve_revoked_key_none(self):
         plaintext, key_hash = scoping.generate_key()
         AgentKey.objects.create(
-            name="tool-r", key_hash=key_hash, default_domain="d",
-            allowed_domains=["d"], is_active=False,
+            name="tool-r",
+            key_hash=key_hash,
+            default_domain="d",
+            allowed_domains=["d"],
+            is_active=False,
         )
         assert scoping.resolve_agent_key(plaintext) is None
 
@@ -111,8 +115,7 @@ class TestManagementCommand:
     def test_create_prints_plaintext_once_stores_hash_only(self):
         out = self._create("create", "claude-code", "--default-domain", "engram")
         plaintext = [
-            word for line in out.splitlines() for word in line.split()
-            if word.startswith("egk_")
+            word for line in out.splitlines() for word in line.split() if word.startswith("egk_")
         ][0]
         key = AgentKey.objects.get(name="claude-code")
         assert key.key_hash == scoping.hash_key(plaintext)
@@ -120,9 +123,7 @@ class TestManagementCommand:
         assert key.allowed_domains == ["engram"]
 
     def test_create_with_extra_allowed_domains(self):
-        self._create(
-            "create", "aegis", "--default-domain", "qa", "--allow", "engram"
-        )
+        self._create("create", "aegis", "--default-domain", "qa", "--allow", "engram")
         key = AgentKey.objects.get(name="aegis")
         assert key.allowed_domains == ["qa", "engram"]
 

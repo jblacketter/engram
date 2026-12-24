@@ -12,9 +12,7 @@ class TestStoreFromUrl:
 
     @pytest.mark.asyncio
     async def test_stores_url_content(self):
-        with patch(
-            "mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock
-        ) as mock_scrape:
+        with patch("mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock) as mock_scrape:
             mock_scrape.return_value = [
                 {"id": "mem-1", "chunk_index": 0, "status": "ok"},
                 {"id": "mem-2", "chunk_index": 1, "status": "ok"},
@@ -34,9 +32,7 @@ class TestStoreFromUrl:
     async def test_returns_ssrf_error(self):
         from ingestion.url_scraper import SSRFError
 
-        with patch(
-            "mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock
-        ) as mock_scrape:
+        with patch("mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock) as mock_scrape:
             mock_scrape.side_effect = SSRFError("Loopback blocked")
             from mcp_server.tools.ingest import store_from_url
 
@@ -46,9 +42,7 @@ class TestStoreFromUrl:
 
     @pytest.mark.asyncio
     async def test_returns_generic_error(self):
-        with patch(
-            "mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock
-        ) as mock_scrape:
+        with patch("mcp_server.tools.ingest.scrape_url", new_callable=AsyncMock) as mock_scrape:
             mock_scrape.side_effect = RuntimeError("Connection failed")
             from mcp_server.tools.ingest import store_from_url
 
@@ -65,9 +59,7 @@ class TestIngestFileMcp:
         content = b"Hello, this is a test file."
         content_b64 = base64.b64encode(content).decode()
 
-        with patch(
-            "mcp_server.tools.ingest._ingest_file", new_callable=AsyncMock
-        ) as mock_ingest:
+        with patch("mcp_server.tools.ingest._ingest_file", new_callable=AsyncMock) as mock_ingest:
             mock_ingest.return_value = [
                 {"id": "mem-1", "chunk_index": 0, "status": "ok"},
             ]
@@ -101,9 +93,7 @@ class TestIngestFileMcp:
     async def test_returns_error_on_ingest_failure(self):
         content_b64 = base64.b64encode(b"data").decode()
 
-        with patch(
-            "mcp_server.tools.ingest._ingest_file", new_callable=AsyncMock
-        ) as mock_ingest:
+        with patch("mcp_server.tools.ingest._ingest_file", new_callable=AsyncMock) as mock_ingest:
             mock_ingest.side_effect = ValueError("Unsupported file type")
             from mcp_server.tools.ingest import ingest_file
 

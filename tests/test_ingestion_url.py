@@ -216,7 +216,9 @@ class TestScrapeUrl:
 
         with (
             patch("ingestion.url_scraper._validate_url", return_value="https://example.com"),
-            patch("ingestion.url_scraper._fetch_with_redirects", new_callable=AsyncMock) as mock_fetch,
+            patch(
+                "ingestion.url_scraper._fetch_with_redirects", new_callable=AsyncMock
+            ) as mock_fetch,
             patch("ingestion.url_scraper.memory_service") as svc,
         ):
             mock_fetch.return_value = (html, "https://example.com")
@@ -245,7 +247,9 @@ class TestScrapeUrl:
         html = "<html><body></body></html>"
         with (
             patch("ingestion.url_scraper._validate_url", return_value="https://example.com"),
-            patch("ingestion.url_scraper._fetch_with_redirects", new_callable=AsyncMock) as mock_fetch,
+            patch(
+                "ingestion.url_scraper._fetch_with_redirects", new_callable=AsyncMock
+            ) as mock_fetch,
         ):
             mock_fetch.return_value = (html, "https://example.com")
             with pytest.raises(ValueError, match="No text content"):

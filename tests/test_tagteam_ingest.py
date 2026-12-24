@@ -104,9 +104,7 @@ class TestIngest:
 
         r2 = await ingest_repo(repo, domain="changer")
         assert len(r2["updated"]) == 1 and not r2["created"]
-        rows = await memory_service.list_recent(
-            tags=["domain:changer", "type:cycle-summary"]
-        )
+        rows = await memory_service.list_recent(tags=["domain:changer", "type:cycle-summary"])
         assert len(rows) == 1 and "corrected" in rows[0].content
 
     @pytest.mark.asyncio
@@ -120,14 +118,19 @@ class TestIngest:
         colliding_key = f"tagteam:{repo}:docs/handoffs/revive-and-verify_plan_rounds.jsonl"
         foreign = await memory_service.create_memory(
             "identity-sync row with a colliding key",
-            metadata={"provenance": {
-                "system": "identity_sync", "key": colliding_key, "sha256": "x",
-            }},
+            metadata={
+                "provenance": {
+                    "system": "identity_sync",
+                    "key": colliding_key,
+                    "sha256": "x",
+                }
+            },
         )
         r = await ingest_repo(repo, domain="iso")
         assert len(r["created"]) == 1  # fresh row despite the colliding key
 
         from asgiref.sync import sync_to_async
+
         still = await sync_to_async(Memory.objects.get)(pk=foreign.id)
         assert still.content == "identity-sync row with a colliding key"
 

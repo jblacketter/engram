@@ -22,17 +22,22 @@ class EngramTokenVerifier(TokenVerifier):
         global_key = settings.MCP_API_KEY
         if global_key and token == global_key:
             return AccessToken(
-                token=token, client_id="owner", scopes=[],
+                token=token,
+                client_id="owner",
+                scopes=[],
                 claims={"principal": "owner"},
             )
         agent = await sync_to_async(scoping.resolve_agent_key)(token)
         if agent is not None:
             from django.utils import timezone
-            await sync_to_async(
-                AgentKey.objects.filter(pk=agent.pk).update
-            )(last_used_at=timezone.now())
+
+            await sync_to_async(AgentKey.objects.filter(pk=agent.pk).update)(
+                last_used_at=timezone.now()
+            )
             return AccessToken(
-                token=token, client_id=f"agent:{agent.name}", scopes=[],
+                token=token,
+                client_id=f"agent:{agent.name}",
+                scopes=[],
                 claims={"principal": "agent", "agent_id": str(agent.pk)},
             )
         return None
@@ -72,8 +77,6 @@ async def current_agent() -> AgentKey | None:
     if claims.get("principal") != "agent":
         return None
     try:
-        return await sync_to_async(AgentKey.objects.get)(
-            pk=claims["agent_id"], is_active=True
-        )
+        return await sync_to_async(AgentKey.objects.get)(pk=claims["agent_id"], is_active=True)
     except AgentKey.DoesNotExist:
         raise scoping.ScopeError("this agent key has been revoked")

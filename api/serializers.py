@@ -62,9 +62,7 @@ class MemoryListQuerySerializer(serializers.Serializer):
     def _split(self, value, field, max_items):
         items = [t.strip() for t in value.split(",") if t.strip()]
         if len(items) > max_items:
-            raise serializers.ValidationError(
-                f"{field} accepts at most {max_items} tags."
-            )
+            raise serializers.ValidationError(f"{field} accepts at most {max_items} tags.")
         return items
 
     def validate_tags(self, value):
