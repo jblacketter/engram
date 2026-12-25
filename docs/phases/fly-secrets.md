@@ -43,21 +43,29 @@ All in `core/services/secret_scan.py`.
    or the word `secret` can be the credential.
    - **Arguments:** each `NAME=value` up to the end of the command, across `\`
      line continuations, with flags in any position and quoted or bare values.
-   - **Standard input,** for `secrets import` and for `secrets set NAME=-`: text
-     given to `echo` or `printf` in the pipeline that feeds the command, a
-     here-string, and a here-document. The pipeline is followed back across lines
-     that end in `\` or `|`.
+   - **Standard input,** for `secrets import` and for `secrets set NAME=-`: the
+     pipeline that feeds the command, a here-string, and a here-document. The
+     pipeline is followed back across lines that end in `\` or `|`.
    - **Here-documents** may hold only blank lines, comments and `NAME=` followed by
      an allowed reference. Any other line is refused, which covers multi-line
      values.
    - **Allowed values** must match one of these as a whole: `<text>`, `$NAME`,
      `${NAME}`, `$env:NAME`, `{{text}}`, `...`, three or more `*` or `x`, `-`
-     (standard input), nothing at all, or `$(command)` where the command has no
-     `echo`, `printf` or here-string. So `$NAME-suffix`, `${NAME:-literal}` and
-     `<a>b` are refused. This is a new whole-value check;
-     `_is_placeholder`, which looks at the start of a value, is not used here.
-   - **Input that only reads from elsewhere** is allowed: `cat .env |`, `< file`,
-     `echo "$NAME" |`, `printf '%s' "$NAME" |`.
+     (standard input), nothing at all, or one of the safe reads below. So
+     `$NAME-suffix`, `${NAME:-literal}` and `<a>b` are refused. This is a new
+     whole-value check; `_is_placeholder`, which looks at the start of a value, is
+     not used here.
+   - **Command substitution is refused by default,** since any command can produce
+     a literal. Only three whole forms are safe: `$(cat PATH)`, `$(< PATH)` and
+     `$(openssl rand -hex N)` (or `-base64 N`). `PATH` is one plain file path and
+     `N` a number: no quotes, nesting, pipes, redirections or other operators.
+   - **A feeding pipeline is refused by default too.** The safe forms are a single
+     `cat PATH |`, `< PATH`, and `echo` or `printf` whose arguments are all allowed
+     references (plus a format such as `'%s\n'`, or `NAME=` before the reference
+     for `import`). Any other command or extra stage is refused.
+   - **Markdown tables** use `|` as well. In a table row, the cell holding the
+     command is judged on its own, but an `echo` or `printf` with a literal in the
+     cell before it is still refused.
    - **Too long to read is refused.** A command, pipeline or here-document is read
      for at most 64 KB. If it has not ended by then, or a here-document is never
      closed, that is itself a finding, so a late value cannot slip through.
@@ -89,6 +97,11 @@ know where text came from; an override; new dependencies; migrations.
   `primary_key` and `foreign_key` are ordinary code.
 - **All projects, not just Northstar.** Per-project rules would add settings to get
   wrong, and nobody needs to store these values.
+
+- **Safe forms are listed; dangerous ones are not.** A list of commands that can
+  print a literal is never complete, and this is not a shell interpreter. The cost
+  is that real but unlisted reads, such as `$(cat f | base64)` or a password
+  manager's command, are refused. Writing `NAME=<value>` instead always works.
 
 ## Measured with a prototype
 
@@ -130,6 +143,10 @@ set into a variable on one line and used on the next, unless its name gives it a
    - values that look harmless: `1234`, `8080`, `production`, `true`, `secret`
    - mixed values: a reference with a literal before or after it, a default
      (`${NAME:-literal}`), and a literal that starts with `$`, `<`, `*` or `(`
+   - command substitutions: an inline here-document inside `$(cat <<X ...)`,
+     `$(print -r -- demo)`, `$(echo demo)`, an unknown command, and a safe form with
+     a pipe, a second command or a nested substitution added
+   - pipelines: an unknown command, and `cat PATH` with a second stage
    - through standard input, for both `set NAME=-` and `import`: `echo` and
      `printf` with a literal, the same pipeline continued over two lines, a
      here-string, and a here-document with a pair or a `"""` multi-line value
@@ -138,7 +155,8 @@ set into a variable on one line and used on the next, unless its name gives it a
 2. Not refused: secret names in prose, `fly secrets list` output with its digests,
    `fly secrets unset NAME`, `cat .env | fly secrets import`,
    `fly secrets import < .env`, `echo "$NAME" | fly secrets set NAME=-`, a bare
-   `NAME=-`, each allowed form in rule 2, a here-document of references, a
+   `NAME=-`, each allowed form in rule 2, each safe `$(...)` read, a table row
+   that names the command, a here-document of references, a
    `PUBLIC` key, and lowercase `cache_key`. Pairs after the command has ended are
    not judged by its rule.
 3. One case per new rule goes through REST and MCP create: nothing is stored,
