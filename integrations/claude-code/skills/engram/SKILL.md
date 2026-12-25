@@ -68,7 +68,9 @@ user named, source `"mcp"`), show it, confirm, then `store_memory`.
 
 - Never store without showing the draft and getting a yes.
 - Never put a key, token or password in a draft. Say where it is kept instead.
-  If engram answers "Blocked: ...", remove the value, show the new draft, and ask
+- Never copy the value of a Fly.io secret, from any environment. Its name and the
+  environment are fine. In commands, write `NAME=<value>`.
+- If engram answers "Blocked: ...", remove the value, show the new draft, and ask
   again. Never encode, split or disguise it to get it stored.
 - Never write a status delta — snapshots are always complete.
 - If the engram MCP tools are unavailable, say so and stop; do not fall

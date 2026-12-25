@@ -50,7 +50,7 @@ All in `core/services/secret_scan.py`.
      an allowed reference. Any other line is refused, which covers multi-line
      values.
    - **Allowed values** must match one of these as a whole: `<text>`, `$NAME`,
-     `${NAME}`, `$env:NAME`, `{{text}}`, `...`, three or more `*` or `x`, `-`
+     `${NAME}`, `$env:NAME`, `{{text}}`, `...` or `…`, three or more `*` or `x`, `-`
      (standard input), nothing at all, or one of the safe reads below. So
      `$NAME-suffix`, `${NAME:-literal}` and `<a>b` are refused. This is a new
      whole-value check; `_is_placeholder`, which looks at the start of a value, is

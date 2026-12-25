@@ -402,7 +402,7 @@ Decisions recorded 2026-07-11:
 ---
 
 ### Phase 16: Fly Secrets
-- **Status:** Planning
+- **Status:** In review
 - **Dependencies:** Phase 15
 - **Description:** Refuse Fly.io tokens, any value in a `fly secrets` command, and random-looking `_KEY` values, in every project. Plan: `docs/phases/fly-secrets.md`.
 - **Key Deliverables:**
