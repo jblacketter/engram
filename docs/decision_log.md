@@ -6,6 +6,25 @@ This log tracks important decisions made during the project.
 
 ---
 
+## 2026-12-24: Every value in a secrets command is refused
+
+**Decision:** In `secrets set` and `secrets import`, only whole placeholders,
+references and a few listed safe reads are allowed. Everything else is refused,
+ordinary settings such as a port included. The rule applies to every project.
+
+**Why:** Fly.io secrets must never be copied, from any environment. The command
+says the value is a secret, and no value can be known to be harmless.
+
+**Alternatives considered:** a list of allowed plain settings, and a list of
+commands known to print literals (both were in earlier drafts; neither list can be
+complete); rules for Northstar only (more settings to get wrong).
+
+**Decided By:** Human (never copy Fly secrets); lead and reviewer (the rules)
+
+**Phase:** 16, `docs/phases/fly-secrets.md`
+
+---
+
 ## 2026-12-24: The server refuses secrets on every write path
 
 **Decision:** Text that looks like a key, token or password is refused before it

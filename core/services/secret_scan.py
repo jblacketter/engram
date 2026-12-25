@@ -90,6 +90,11 @@ _FORMATS = [
     ("a Hugging Face token", [b"hf_"], _START + rb"hf_([A-Za-z0-9]{30,255})"),
     ("an Atlassian token", [b"ATATT3", b"ATCTT3"], _START + rb"AT[AC]TT3([\w=-]{30,255})"),
     ("a Tailscale key", [b"tskey-"], _START + rb"tskey-[a-z]{2,20}-([\w-]{10,255})"),
+    (
+        "a Fly.io token",
+        [b"fm1r_", b"fm1a_", b"fm2_", b"fo1_", b"FlyV1"],
+        rb"(?:" + _START + rb"(?:fm1[ar]|fm2|fo1)_|FlyV1[ \t]{1,3})([\w+/=,-]{20,4000}+)",
+    ),
     ("an engram key", [b"egk_"], _START + rb"egk_([\w-]{20,255})"),
     (
         "a JWT",
@@ -209,7 +214,7 @@ def _names_a_password(name: str) -> bool:
 def _assigned(match: re.Match, is_password: bool) -> bool:
     """Does this `name: value` hold a secret?"""
     if is_password and (quoted := _quoted_value(match)) is not None:
-        return not _DESCRIBES.search(match["rest"]) and _is_password_value(quoted)
+        return _is_password_value(quoted) and not _DESCRIBES.search(match["rest"])
     value, after = match["value"], match["after"]
     has_digit = _DIGIT.search(value) is not None
     if len(value) < (6 if is_password else 8) or not (has_digit or is_password):
@@ -243,6 +248,277 @@ def _names(lowered: bytes):
                 position = lowered.find(name, end)
 
 
+# --- Secrets commands --------------------------------------------------------
+#
+# `fly secrets set NAME=value` and `... secrets import`: the command itself says
+# that a value is secret, so every literal is refused. Safe forms are listed and
+# must match as a whole; anything else, or anything too long to read, is refused.
+
+_MAX_COMMAND = 64 * 1024
+_MAX_COMMANDS = 10_000
+_MAX_TABLE_ROWS = 200
+
+_GAP = rb"(?:[ \t]|\\\r?\n)++"
+_PATH = rb"[\w.~/][\w.~/-]{0,200}+"
+_TEXT = rb"<[^<>\r\n]{1,200}+>"
+# Where a shell word ends. A backtick ends it when it closes a Markdown span.
+_END = rb"(?=[\s;&|)]|\\\r?\n[ \t\r\n]|`(?![\w$/\"'])|\Z)"
+_REFERENCE = (
+    rb"(?:" + _TEXT + rb"|\$env:[A-Za-z_]\w{0,100}+|\$[A-Za-z_]\w{0,100}+"
+    rb"|\$\{[A-Za-z_]\w{0,100}+\}|\{\{[^{}\r\n]{1,200}+\}\}|\.\.\.|\xe2\x80\xa6|\*{3,200}+|[xX]{3,200}+|-"
+    rb"|\$\((?:cat[ \t]{1,5}" + _PATH + rb"|<[ \t]{0,5}" + _PATH + rb"|openssl[ \t]{1,5}rand"
+    rb"[ \t]{1,5}-(?:hex|base64)[ \t]{1,5}\d{1,4})[ \t]{0,5}\)|)"
+)
+_NAME = rb"(?:[\w.-]{1,200}+|" + _TEXT + rb"|\$\w{1,100}+|\$\{\w{1,100}+\})"
+_PAIR = (
+    rb"(?P<outer>[\"']?)" + _NAME + rb"=(?P<inner>[\"']?)" + _REFERENCE + rb"(?P=inner)(?P=outer)"
+) + _END
+
+# One shell word, quoted or not
+_WORD = (
+    rb"(?:\"[^\"\r\n]{0,200}+\"|'[^'\r\n]{0,200}+'|\$\([^()\r\n]{0,200}+\)|\\[^\r\n]"
+    rb"|[^\s;&|\"'`\\])++"
+)
+# Flags may stand between the two words. A flag's value is never read as `secrets`,
+# so that `secrets -a secrets set` is found at the second one.
+_SECRETS_COMMAND = re.compile(
+    rb"(?<![\w-])secrets[\"']?(?:"
+    + _GAP
+    + rb"-[\w-]{0,60}+(?:="
+    + _WORD
+    + rb")?+(?:"
+    + _GAP
+    + rb"(?!-|[\"']?(?:set|import|secrets)(?![\w-]))"
+    + _WORD
+    + rb")?+){0,12}+"
+    + _GAP
+    + rb"(?P<quote>[\"']?)(?P<verb>set|import)(?P=quote)(?![\w-])"
+)
+# Every argument that is certainly harmless; reading stops at the first other one
+_CLEAN_ARGUMENTS = re.compile(
+    rb"(?:"
+    + _GAP
+    + rb"(?:"
+    + _PAIR
+    # A flag, with or without a value
+    + rb"|-[\w-]*+(?:=(?:\"[^\"$`\r\n]*+\"|'[^'\r\n]*+'|(?:[^\s;&|`\"'$<\\]|\$(?!\()|\\[^\r\n])*+))?+"
+    + _END
+    # A redirection of output
+    + rb"|[\d&]?>{1,2}(?:&[\d-])?+(?:[^\s;&|<`\"'$(])*+"
+    # A placeholder, and quoted or code-formatted words, none of them NAME=value
+    + rb"|"
+    + _TEXT
+    + _END
+    + rb"|\"[^\"=`$\r\n]*+\"|'[^'=\r\n]*+'|`[^`=\r\n]++`"
+    # Any other word that is not NAME=value
+    + rb"|(?![\w.\-\"'\\$<>{}+\[\]]*+=)(?![\"'#])(?:[^\s;&|`<>)\"'\\$]|\$(?!\()|\\[^\r\n]"
+    rb"|'(?:t|s|re|ll|ve|d|m)(?![\w;&|])|[\"'](?=[\s.,)]|\Z))++"
+    rb"))*+"
+)
+_GAP_RE = re.compile(_GAP)
+_FROM_STDIN = re.compile(rb"=([\"']?)-\1[\"']?" + _END)
+_HERE_STRING = re.compile(
+    rb"<<<[ \t]*+(?P<outer>[\"']?)(?:" + _NAME + rb"=)?" + _REFERENCE + rb"(?P=outer)" + _END
+)
+_HERE_DOCUMENT = re.compile(
+    rb"<<(?P<dash>-?)[ \t]*+(?:(?P<quote>[\"'])(?P<word>[\w.-]{1,100})(?P=quote)"
+    rb"|\\?(?P<bare>[\w.-]{1,100}+))" + _END
+)
+_INPUT_FILE = re.compile(
+    rb"<[ \t]*+(?P<outer>[\"']?)(?:" + _PATH + rb"|" + _TEXT + rb"|\$\w{1,100}+)(?P=outer)" + _END
+)
+_CLEAN_LINES = re.compile(
+    rb"(?:[ \t]*+(?:#[^\n]*+|(?:export[ \t]++)?(?P<outer>[\"']?)[\w.-]{1,200}=(?P<inner>[\"']?)"
+    + _REFERENCE
+    + rb"(?P=inner)(?P=outer)(?:[ \t]++(?:#[^\n]*+)?)?+)?\r?\n)*+"
+)
+# What may feed the command: one `cat FILE`, or `echo`/`printf` of references only
+_SAFE_FEED = re.compile(
+    rb"(?:\A|(?<!\\)[;&(`\n])[ \t]*+(?:[$%#>*-][ \t]++|\d{1,3}\.[ \t]++|[\w-]{1,50}:[ \t]++)?"
+    rb"(?:cat"
+    + _GAP
+    + _PATH
+    + rb"|(?:echo|printf)(?:"
+    + _GAP
+    + rb"(?:-[neE]{1,3}+"
+    + _END
+    + rb"|(?P<format>[\"']?)(?:[\w.-]{1,200}=)?%s(?:\\n)?(?P=format)"
+    + _END
+    + rb"|(?P<outer>[\"']?)(?:"
+    + _NAME
+    + rb"=)?"
+    + _REFERENCE
+    + rb"(?P=outer)"
+    + _END
+    + rb"))++)"
+    rb"(?:[ \t]|\\\r?\n)*+\Z"
+)
+_PRINTS = re.compile(rb"\b(?:echo|printf)\b")
+# What ends the pipeline before the command; an opening quote or bracket hides that
+_SEPARATOR = re.compile(rb"[;`]|&&|[\"'({]")
+_COMMENT = re.compile(rb"(?:\A|(?<=[ \t|]))#.*", re.DOTALL)
+_TABLE_DIVIDER = re.compile(rb"[ \t]*+\|?[ \t]*+(?::?-{3,}+:?[ \t]*+(?:\||(?=\r|\Z))[ \t]*+)++\r?")
+
+
+def _line_before(data: bytes, start: int) -> tuple[int, bytes]:
+    """The line that ends just before `start`, which begins a line."""
+    begin = data.rfind(b"\n", 0, start - 1) + 1
+    return begin, data[begin : start - 1]
+
+
+def _in_table(data: bytes, line_start: int) -> bool:
+    """Is this line a row of a Markdown table: unbroken rows up to a divider,
+    with a heading above it? A pipe alone does not make a table."""
+    for _ in range(_MAX_TABLE_ROWS):
+        if line_start == 0:
+            return False
+        line_start, line = _line_before(data, line_start)
+        if b"|" not in line or len(line) > _MAX_COMMAND:
+            return False
+        if _TABLE_DIVIDER.fullmatch(line):
+            return line_start > 0 and b"|" in _line_before(data, line_start)[1]
+    return False
+
+
+def _fed_safely(data: bytes, start: int, floor: int) -> bool:
+    """Is whatever is piped into the command at `start` free of literals?"""
+    line_start = begin = max(data.rfind(b"\n", floor, start) + 1, floor)
+    whole_line = line_start == 0 or data[line_start - 1 : line_start] == b"\n"
+    if whole_line and b"|" in data[line_start:start] and _in_table(data, line_start):
+        *earlier, cell = re.split(rb"(?<!\\)\|", data[line_start:start])
+        neighbor = earlier[-1].strip(b" \t`") if earlier else b""
+        if _PRINTS.search(neighbor) and not _SAFE_FEED.search(neighbor):
+            return False
+        before = cell.replace(b"\\|", b"|")
+    else:
+        # A pipeline may go on after blank lines and comments
+        cursor, comments = begin, 0
+        while cursor > floor and start - cursor <= _MAX_COMMAND and comments < 100:
+            window = max(cursor - 4096, floor)
+            end = window + len(data[window:cursor].rstrip())
+            if end == window:
+                cursor = window
+                continue
+            cursor = max(data.rfind(b"\n", floor, end) + 1, floor)
+            line = _COMMENT.sub(b"", data[cursor:end]).rstrip()
+            if line.endswith((b"\\", b"|")):
+                begin = cursor
+            elif line:
+                break
+            else:
+                comments += 1
+        if start - begin > _MAX_COMMAND:
+            return False
+        before = data[begin:start]
+    pipe = before.rfind(b"|")
+    ended = _SEPARATOR.search(before, pipe + 1)
+    if pipe == -1 or before[pipe - 1 : pipe] == b"|" or (ended and ended[0] not in b"\"'({"):
+        return b"<<" not in before[ended.end() if ended else pipe + 1 :]
+    return b"<<" not in before[pipe:] and _SAFE_FEED.search(before[:pipe]) is not None
+
+
+def _read_here_documents(data: bytes, position: int, limit: int, documents: list) -> int | None:
+    """Where the here-documents end, or None if they hold anything but references."""
+    for document, indent in documents:
+        position = _CLEAN_LINES.match(data, position, limit).end()
+        word = re.escape(document["word"] or document["bare"])
+        tabs = rb"\t*+" if document["dash"] else rb""
+        closing = re.compile(rb"(?:" + indent + rb"|" + tabs + rb")" + word + rb"\r?(?:\n|\Z)")
+        closed = closing.match(data, position, limit)
+        if not closed or (closed.end() == limit < len(data)):
+            return None
+        position = closed.end()
+    return position
+
+
+def _read_command(data: bytes, command: re.Match, floor: int) -> tuple[bool, int]:
+    """Read one secrets command. Returns whether it is free of literal values,
+    and where reading stopped."""
+    limit = min(command.start() + _MAX_COMMAND, len(data))
+    position, documents, stdin = command.end(), [], command["verb"] == b"import"
+    while True:
+        begin, position = position, _CLEAN_ARGUMENTS.match(data, position, limit).end()
+        stdin = stdin or _FROM_STDIN.search(data, begin, position) is not None
+        gap = _GAP_RE.match(data, position, limit)
+        after = gap.end() if gap else position
+        if after >= limit < len(data):
+            return False, after
+        stop = data[after : after + 1]
+        if stop != b"<":
+            break
+        if redirect := _HERE_STRING.match(data, after, limit) or _INPUT_FILE.match(
+            data, after, limit
+        ):
+            position = redirect.end()
+        elif redirect := _HERE_DOCUMENT.match(data, after, limit):
+            line = data[max(data.rfind(b"\n", 0, command.start()) + 1, floor) : command.start()]
+            documents.append((redirect, re.match(rb"[ \t]*+", line)[0]))
+            position = redirect.end()
+        else:
+            return False, after
+    mentioned = after == command.end()  # followed by a quote or comma, not by arguments
+    ended = stop in b"\r\n;&|)" or (stop == b"#" and gap)
+    if stop == b"`":
+        ended = re.compile(_END).match(data, after) is not None
+    if not (ended or mentioned):
+        return False, after
+    if stdin and not _fed_safely(data, command.start(), floor):
+        return False, after
+    if documents:
+        body = data.find(b"\n", after, limit) + 1
+        # The rest of this line runs too, and reading resumes below the documents.
+        # Refuse what would be missed: another secrets command, or a pipeline that
+        # goes on after them.
+        rest = _COMMENT.sub(b"", data[after:body]).rstrip()
+        if rest.endswith((b"|", b"\\")) or _SECRETS_COMMAND.search(data, after, max(body, after)):
+            return False, after
+        end = _read_here_documents(data, body, limit, documents) if body else None
+        return end is not None, end or after
+    return True, after
+
+
+def _unsafe_commands(data: bytes):
+    """Positions of secrets commands that hold, or may hold, a literal value."""
+    position = 0
+    for _ in range(_MAX_COMMANDS):
+        command = _SECRETS_COMMAND.search(data, position)
+        if not command:
+            return
+        safe, end = _read_command(data, command, position)
+        if not safe:
+            yield command.start()
+        position = max(end, command.end())
+    if command := _SECRETS_COMMAND.search(data, position):
+        yield command.start()  # too many to read
+
+
+# --- Names ending in KEY -----------------------------------------------------
+
+_KEY_VALUE = re.compile(
+    rb"(?:(?<=[A-Z0-9])_KEY|(?i:encryption|signing)_(?i:key))(?![A-Za-z0-9_])"
+    rb"[\"'`*\\]{0,4}[ \t]{0,5}(?:=>|:=|={1,3}|:)\*{0,3}[ \t]{0,5}\\?[\"'`]?"
+    rb"(?P<value>(?=[A-Za-z_+/.~!@#%^&*-]{0,300}+\d)[\w+/.~!@#%^&*-]{16,300}+={0,2})(?P<after>\(?)"
+)
+_LETTER = re.compile(rb"[A-Za-z]")
+
+
+def _key_values(data: bytes):
+    for match in _KEY_VALUE.finditer(data):
+        value = match["value"]
+        before = re.search(rb"\w*\Z", data[max(match.start() - 200, 0) : match.start()])[0]
+        parts = (before + match[0].split(b"=")[0].split(b":")[0]).upper().split(b"_")
+        if not (
+            b"PUBLIC" in parts
+            or b"PUBLISHABLE" in parts
+            or match["after"]
+            or not (_DIGIT.search(value) and _LETTER.search(value))
+            or _is_placeholder(value)
+            or _DOTTED_NAME.match(value)
+            or (b"/" in value and _LOCATION.match(value))
+        ):
+            yield match.start()
+
+
 def _matches(data: bytes):
     """Yield (rule, position) for everything that looks like a secret."""
     for rule, markers, pattern in _FORMATS:
@@ -263,6 +539,12 @@ def _matches(data: bytes):
         match = _ASSIGNMENT.match(data, position)
         if match and _assigned(match, is_password):
             yield "a password" if is_password else "a key or token", position
+    if b"_KEY" in data or b"encryption_key" in lowered or b"signing_key" in lowered:
+        for position in _key_values(data):
+            yield "a key or token", position
+    if b"secrets" in data:
+        for position in _unsafe_commands(data):
+            yield "a value in a secrets command", position
 
 
 def find_secrets(text: str) -> list[Finding]:

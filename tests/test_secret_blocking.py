@@ -153,6 +153,33 @@ def test_passphrases_with_spaces(fields, embed):
     assert "words" not in out.getvalue() and "bc de" not in out.getvalue()
 
 
+@pytest.mark.parametrize(
+    "content,rule",
+    [
+        ("FlyV1 fm" + "2_" + RANDOM_PART, "a Fly.io token"),
+        (f"fly secrets set SENDGRID={RANDOM_PART}", "a value in a secrets command"),
+        (f"echo {RANDOM_PART} | fly secrets set A=-", "a value in a secrets command"),
+        (f"ENCRYPTION_KEY={RANDOM_PART}", "a key or token"),
+    ],
+)
+def test_fly_secrets(content, rule, embed):
+    message = f"Blocked: content line 1 looks like {rule}. Remove it and try again."
+    response = APIClient().post("/api/memories/", {"content": content}, format="json")
+    assert response.status_code == 400
+    assert response.json() == {"error": message, "code": "secret_detected"}
+    reply = async_to_sync(mcp_memory.store_memory.fn)(content=content)
+    assert reply.startswith(message) and RANDOM_PART not in reply
+    embed.assert_not_called()
+    assert Memory.objects.count() == 0
+
+    old = store(content)
+    out = StringIO()
+    with pytest.raises(SystemExit):
+        call_command("scan_secrets", stdout=out)
+    assert f"{old.pk}  content line 1: looks like {rule}\n" in out.getvalue()
+    assert RANDOM_PART not in out.getvalue()
+
+
 # --- Files -------------------------------------------------------------------
 
 LONG = "An ordinary sentence about nothing at all. " * 200

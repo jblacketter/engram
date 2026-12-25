@@ -288,13 +288,18 @@ never the value: `Blocked: content line 3 looks like a GitHub token. Remove it
 and try again.`
 
 - **Caught:** private keys, tokens in known formats (AWS, GitHub, GitLab, Slack,
-  OpenAI, Anthropic, Google, Stripe and others), JWTs, URLs with a password,
-  `Authorization` headers, and assignments such as `password: letmein` or
-  `API_KEY=...`.
+  OpenAI, Anthropic, Google, Stripe, Fly.io and others), JWTs, URLs with a
+  password, `Authorization` headers, and assignments such as `password: letmein`,
+  `API_KEY=...` or `ENCRYPTION_KEY=...`.
+- **Secrets commands:** in `fly secrets set` and `fly secrets import`, every value
+  is refused, even `PORT=8080`, and so is text piped into them. Write a placeholder
+  or a reference instead: `PORT=<port>`, `NAME=$NAME`, `cat .env | fly secrets
+  import`. Naming a secret is fine: "SENDGRID is set on stage".
 - **Not caught:** a password mentioned in a sentence, a passphrase with spaces and
   no quotes around it, a token in a format we don't
-  know with no name next to it, anything encoded or split up, and personal data.
-  Treat this as a safety net.
+  know with no name next to it, a secret written to a file or variable first and
+  used in a later command, `printenv` output, anything encoded or split up, and
+  personal data. Treat this as a safety net.
 - **Documents:** one match blocks the whole file or page. In a batch or vault
   import, the other documents still go in.
 - **Django admin:** memories can be viewed and deleted there, not added or edited.
