@@ -1,199 +1,120 @@
-# Deploying Engram on a Windows Server (Home LAN)
+# Host Engram on a Windows PC
 
-This guide deploys the full Engram stack on a Windows server so every device on your home network can access the REST API, MCP server, and React dashboard.
+Run the whole stack in Docker inside WSL on an always-on Windows PC, and reach
+it from your other devices over Tailscale.
 
-## Prerequisites
-
-- **Windows 10/11 Pro or Server** with WSL2 enabled
-- **Docker Desktop for Windows** (with WSL2 backend)
-- **Git** installed
-- A static LAN IP for the server (e.g., `192.168.1.100`), or a hostname
-
-## 1. Install Docker Desktop
-
-1. Download from https://www.docker.com/products/docker-desktop/
-2. During install, enable **WSL2 backend**
-3. After install, open Docker Desktop and verify it's running
-4. (Optional) Enable GPU support: Settings → Resources → WSL Integration → enable for your distro
-
-## 2. Clone and Configure
-
-Open PowerShell or WSL terminal:
-
-```powershell
-git clone https://github.com/jblacketter/engram.git
-cd engram
-copy .env.example .env
+```
+your Mac --(Tailscale, real HTTPS certificate)--> WSL :8443
+   tailscale serve --> nginx 127.0.0.1:8444 --> django (dashboard, API)
+                                            --> mcp    (/mcp)
+                                                db, ollama (not published)
 ```
 
-Edit `.env` with your production settings:
+**60-second summary:** clone in WSL, write `.env`, generate the internal
+certificate, `docker compose up`, pull the model, migrate, `tailscale serve`.
+Nothing is opened to the LAN and Windows Firewall needs no changes.
 
-```ini
-DJANGO_SECRET_KEY=<generate-a-random-64-char-string>
-DJANGO_SETTINGS_MODULE=engram.settings.production
-POSTGRES_DB=engram
-POSTGRES_USER=engram
-POSTGRES_PASSWORD=<strong-password>
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_EMBED_MODEL=nomic-embed-text
-OLLAMA_CHAT_MODEL=llama3.2:3b
+## Before you start
 
-# Set API keys for production security
-MCP_API_KEY=<your-mcp-key>
-REST_API_KEY=<your-rest-key>
+- Docker Desktop with WSL integration on for your distro, and an NVIDIA driver
+  in Windows (the `ollama` service reserves a GPU).
+- Tailscale running **inside WSL**, with MagicDNS and HTTPS Certificates turned
+  on in the admin console, and your user as operator
+  (`sudo tailscale set --operator=$USER`).
+- Docker Desktop set to start at sign-in. It starts only after someone signs in
+  to Windows, so engram stays down after a reboot until then.
 
-# LAN access: add your server's LAN IP
-ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.100,engram.local
-CORS_ALLOWED_ORIGINS=http://192.168.1.100,https://192.168.1.100
-```
+## Install
 
-Replace `192.168.1.100` with your server's actual LAN IP.
-
-## 3. Generate TLS Certificates (Optional but Recommended)
-
-For HTTPS on the LAN:
-
-```powershell
-mkdir -p nginx/certs
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-  -keyout nginx/certs/key.pem \
-  -out nginx/certs/cert.pem \
-  -subj "/CN=engram.local"
-```
-
-If you skip this, edit `docker-compose.prod.yml` to remove the TLS listener and use port 80 only.
-
-## 4. Deploy
-
-```powershell
-docker compose -f docker-compose.prod.yml up -d
-```
-
-This starts:
-- **nginx** (ports 80 + 443) — reverse proxy, serves dashboard
-- **django** (port 8000 internal) — REST API via gunicorn
-- **mcp** (port 8080 internal) — MCP server
-- **db** — PostgreSQL 16 + pgvector
-- **ollama** — embedding + chat model
-
-## 5. Pull the Embedding Model
-
-```powershell
-docker compose -f docker-compose.prod.yml exec ollama ollama pull nomic-embed-text
-```
-
-(Optional) Pull the chat model for auto-enrichment:
-
-```powershell
-docker compose -f docker-compose.prod.yml exec ollama ollama pull llama3.2:3b
-```
-
-## 6. Run Migrations
-
-```powershell
-docker compose -f docker-compose.prod.yml exec django python manage.py migrate
-```
-
-## 7. Open Windows Firewall
-
-Allow other LAN devices to reach the server:
-
-```powershell
-# Run PowerShell as Administrator
-New-NetFirewallRule -DisplayName "Engram HTTP" -Direction Inbound -Port 80 -Protocol TCP -Action Allow
-New-NetFirewallRule -DisplayName "Engram HTTPS" -Direction Inbound -Port 443 -Protocol TCP -Action Allow
-New-NetFirewallRule -DisplayName "Engram MCP" -Direction Inbound -Port 8080 -Protocol TCP -Action Allow
-```
-
-## 8. Verify
-
-From any device on your LAN:
-
-| Service | URL |
-|---------|-----|
-| Dashboard | `http://192.168.1.100/` |
-| REST API | `http://192.168.1.100/api/memories/` |
-| API Docs | `http://192.168.1.100/api/docs/` |
-| MCP Server | `http://192.168.1.100/mcp/` |
-| Health Check | `http://192.168.1.100/api/health/` |
-
-## 9. Connect AI Clients on the LAN
-
-### Claude Code (from any machine on LAN)
+Run everything in WSL, not PowerShell.
 
 ```bash
-claude mcp add --transport http engram http://192.168.1.100/mcp/ --header "Authorization: Bearer <your-mcp-key>"
+git clone https://github.com/jblacketter/engram.git ~/projects/engram
+cd ~/projects/engram
+mkdir -p ~/.engram/identity      # or clone your identity repo there
+./scripts/generate_certs.sh      # used only between Tailscale and nginx
 ```
 
-### Claude Desktop
+Create `.env` (`chmod 600 .env`). Generate each secret with
+`openssl rand -hex 32`. Compose refuses to start without the last three.
 
-Add to your MCP config:
-
-```json
-{
-  "mcpServers": {
-    "engram": {
-      "url": "http://192.168.1.100/mcp/",
-      "headers": {
-        "Authorization": "Bearer <your-mcp-key>"
-      }
-    }
-  }
-}
+```ini
+DJANGO_SECRET_KEY=<secret>
+DJANGO_ALLOWED_HOSTS=localhost,<machine>.<tailnet>.ts.net
+ENGRAM_HTTPS_PORT=8444
+ENGRAM_HTTP_PORT=8081
+ENGRAM_PUBLIC_REST_URL=https://<machine>.<tailnet>.ts.net:8443/api
+ENGRAM_PUBLIC_MCP_URL=https://<machine>.<tailnet>.ts.net:8443/mcp
+POSTGRES_PASSWORD=<secret>
+MCP_API_KEY=<secret>
+REST_API_KEY=<secret>
 ```
 
-## Troubleshooting
+Keep `localhost` in `DJANGO_ALLOWED_HOSTS`: the health check uses it.
 
-**Docker won't start:** Ensure WSL2 is enabled (`wsl --install` in PowerShell as admin), then restart Docker Desktop.
+```bash
+export COMPOSE_FILE=docker-compose.prod.yml
+docker compose up -d --build
+docker compose exec ollama ollama pull nomic-embed-text
+docker compose exec django python manage.py migrate
+docker compose exec django python manage.py createsuperuser   # dashboard sign-in
+tailscale serve --bg --https=8443 https+insecure://127.0.0.1:8444
+```
 
-**Can't reach from other devices:** Check firewall rules (step 7), verify the server's LAN IP with `ipconfig`, and ensure the devices are on the same subnet.
+Never use `tailscale funnel` here: it would publish engram to the internet.
 
-**Ollama GPU not working:** Docker Desktop → Settings → Resources → WSL Integration. Ensure your NVIDIA drivers are installed in Windows and the `deploy.resources.reservations` section in `docker-compose.prod.yml` matches your GPU.
+## Check it
 
-**Slow embedding on first use:** The first `store_memory` call downloads the model to the Ollama container. Subsequent calls use the cached model.
+```bash
+curl https://<machine>.<tailnet>.ts.net:8443/api/health/   # from another device
+docker compose ps                                          # every service healthy
+docker compose exec ollama ollama ps                       # model on GPU after a search
+```
 
-## Updating
+The dashboard is at the same address. Sign in at `/admin/` first.
 
-```powershell
-cd engram
-git pull
+## Connect a project
+
+From the project's folder on your Mac:
+
+```bash
+claude mcp add --transport http --scope local engram \
+  https://<machine>.<tailnet>.ts.net:8443/mcp \
+  --header "Authorization: Bearer <MCP_API_KEY>"
+```
+
+`--scope local` keeps the key out of the repository and the connection in this
+project only. To limit a tool to certain domains, give it an agent key instead
+(`manage.py agent_keys create`), then restart `mcp` after creating the first one.
+
+## Back up
+
+```bash
+crontab -e
+17 3 * * * BACKUP_DIR=$HOME/engram-backups BACKUP_KEEP_DAYS=14 $HOME/projects/engram/scripts/backup.sh >> $HOME/engram-backups/backup.log 2>&1
+```
+
+Create `~/engram-backups` first. Restore with `scripts/restore.sh <file>`. These
+dumps sit on the same disk as the database, so copy them elsewhere now and then.
+
+## Update
+
+```bash
+cd ~/projects/engram && scripts/backup.sh && git pull --ff-only
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec django python manage.py migrate
 ```
 
-## Deployment checklist (revival roadmap)
+<details>
+<summary>Good to know</summary>
 
-Prepared in the `automations-and-polish` phase; execute top-to-bottom on
-the Windows/WSL2 box. Everything below is copy-paste; record the run in
-`docs/adoption-log.md` when done.
+- **Identity is read-only here.** Compose mounts `~/.engram/identity` read-only,
+  so the dashboard cannot edit it. Edit the files on the host.
+- **Scheduled maintenance** (decay, weekly digest) is off unless you add
+  `--profile scheduler`.
+- **LAN without Tailscale:** set `ENGRAM_BIND=0.0.0.0`, add the PC's address to
+  `DJANGO_ALLOWED_HOSTS`, and allow the port in Windows Firewall. Clients will
+  see a self-signed certificate.
+- **502 from nginx:** a container behind it is down. See `docker compose ps`.
 
-1. **Preflight `.env`** (Django fails to boot without the first two):
-   `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=<box-ip>,localhost`,
-   `CORS_ALLOWED_ORIGINS=https://<box-ip>`, `POSTGRES_PASSWORD`,
-   `DJANGO_SETTINGS_MODULE=engram.settings.production`.
-2. **Identity repo:** clone your identity repo to the box (default
-   `~/.engram/identity`, override with `ENGRAM_IDENTITY_HOST_DIR` in
-   `.env`). The compose stack mounts it read-only at `/identity`.
-3. **Bring up the stack** (images are pinned; GPU reservation is in the
-   ollama service):
-   `docker compose -f docker-compose.prod.yml up -d`
-   (add `--profile scheduler` for scheduled decay/digest).
-4. **Pull the embedding model:**
-   `docker compose -f docker-compose.prod.yml exec ollama ollama pull nomic-embed-text`
-5. **Migrate:**
-   `docker compose -f docker-compose.prod.yml exec django python manage.py migrate`
-6. **Agent keys** — one per connecting tool (the MCP server picks up its
-   first key at startup; restart `mcp` after creating the first one):
-   `docker compose -f docker-compose.prod.yml exec django python manage.py agent_keys create claude-code-mac --default-domain <your-main-domain>`
-7. **Connect from the Mac over LAN:**
-   `claude mcp add --transport http --scope user engram https://<box-ip>/mcp/ --header "Authorization: Bearer egk_..."`
-   and set `ENGRAM_API_URL=https://<box-ip>/api` +
-   `ENGRAM_REST_API_KEY` for the recall hook.
-8. **Verify (roadmap Phase 13 line):** store → scoped search from the Mac;
-   GPU embeddings (`docker compose exec ollama nvidia-smi`); hook injects
-   context in a Mac session pointed at the box; decay+digest have run
-   (check for a `type:digest` memory after the first scheduled Monday, or
-   run `maintenance --digest` once by hand); backup/restore cycle
-   (`scripts/backup.sh` / `restore.sh`).
+</details>

@@ -7,3 +7,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.venv/
+frontend/dist/
+staticfiles/
+.claude/
+.tagteam/
+docs/handoffs/

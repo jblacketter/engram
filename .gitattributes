@@ -1,0 +1,2 @@
+# Check shell scripts out with LF on Windows too; CRLF breaks them in containers
+*.sh text eol=lf

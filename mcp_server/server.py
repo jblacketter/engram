@@ -29,7 +29,3 @@ def main():
             file=sys.stderr,
         )
     mcp.run(transport="streamable-http", host=host, port=8080)
-
-
-if __name__ == "__main__":
-    main()
