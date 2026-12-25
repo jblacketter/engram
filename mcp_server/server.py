@@ -10,8 +10,9 @@ from django.conf import settings  # noqa: E402
 from fastmcp import FastMCP  # noqa: E402
 
 from mcp_server.auth import build_auth  # noqa: E402
+from mcp_server.errors import SafeErrors  # noqa: E402
 
-mcp = FastMCP("engram", auth=build_auth())
+mcp = FastMCP("engram", auth=build_auth(), middleware=[SafeErrors()])
 
 # Import tool/prompt modules to register @mcp.tool() / @mcp.prompt() decorators
 import mcp_server.tools  # noqa: F401, E402

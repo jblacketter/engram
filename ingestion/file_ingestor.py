@@ -9,7 +9,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from core.services import memory_service
+from core.services import memory_service, secret_scan
 
 from .chunker import chunk_text
 
@@ -50,6 +50,8 @@ async def ingest_file(
     else:
         raise ValueError("Provide either file_path or file_bytes")
 
+    # Before the extension check, whose message quotes part of the name
+    secret_scan.check({"the file name": filename})
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise ValueError(
@@ -64,6 +66,7 @@ async def ingest_file(
     total_chunks = len(chunks)
     tags = list(tags or [])
     format_tag = FORMAT_TAGS.get(ext, "text")
+    secret_scan.check_document(text, chunks, source=source, tags=tags)
 
     results = []
     for i, chunk_content in enumerate(chunks):

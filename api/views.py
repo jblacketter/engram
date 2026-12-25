@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from core.localtime import local_iso
 from core.models import Memory
 from core.services import memory_service, scoping, search_service
+from core.services.secret_scan import SecretFound, safe_text
 
 from .authentication import request_agent
 
@@ -27,6 +28,10 @@ from .serializers import (
     SearchResultSerializer,
 )
 from .throttling import ReadRateThrottle, WriteRateThrottle
+
+
+def _secret_found(exc: SecretFound) -> Response:
+    return Response({"error": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class HealthView(APIView):
@@ -74,6 +79,8 @@ class MemoryListCreateView(APIView):
             return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         try:
             memory = async_to_sync(memory_service.create_memory)(**data)
+        except SecretFound as exc:
+            return _secret_found(exc)
         except (httpx.ConnectError, httpx.ConnectTimeout):
             return Response(
                 {"error": "Embedding service unavailable."},
@@ -127,6 +134,8 @@ class MemoryDetailView(APIView):
                 return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         try:
             memory = async_to_sync(memory_service.update_memory)(pk, **data)
+        except SecretFound as exc:
+            return _secret_found(exc)
         except Memory.DoesNotExist:
             return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         except (httpx.ConnectError, httpx.ConnectTimeout):
@@ -275,8 +284,10 @@ class IngestFileView(APIView):
                 tags=tags,
                 importance=serializer.validated_data.get("importance", 0.5),
             )
+        except SecretFound as exc:
+            return _secret_found(exc)
         except ValueError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": safe_text(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except (httpx.ConnectError, httpx.ConnectTimeout):
             return Response(
                 {"error": "Embedding service unavailable."},
@@ -314,11 +325,13 @@ class IngestURLView(APIView):
             )
         except SSRFError as exc:
             return Response(
-                {"error": f"SSRF validation failed: {exc}"},
+                {"error": safe_text(f"SSRF validation failed: {exc}")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        except SecretFound as exc:
+            return _secret_found(exc)
         except ValueError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": safe_text(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except (httpx.ConnectError, httpx.ConnectTimeout):
             return Response(
                 {"error": "Embedding service unavailable."},

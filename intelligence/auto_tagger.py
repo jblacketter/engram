@@ -6,6 +6,7 @@ from uuid import UUID
 from asgiref.sync import sync_to_async
 
 from core.models import Memory
+from core.services import secret_scan
 from intelligence.llm_client import OllamaUnavailableError, chat_json
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,8 @@ async def extract_tags(content: str) -> list[str]:
     """Extract 3-8 tags from content. Tries Ollama LLM, falls back to TF-IDF."""
     try:
         result = await chat_json(SYSTEM_PROMPT, content)
+        # Before normalizing, which strips the punctuation the rules look for
+        secret_scan.check({"the suggested tags": result})
         raw_tags = result.get("tags", [])
         if isinstance(raw_tags, list) and raw_tags:
             validated = _validate_tags(raw_tags)
@@ -82,7 +85,10 @@ async def extract_tags(content: str) -> list[str]:
 async def enrich_tags(memory_id: UUID) -> list[str]:
     """Load memory, extract tags, merge with existing tags, save. Returns final tag list."""
     memory = await sync_to_async(Memory.objects.get)(pk=memory_id)
+    # An older memory may hold a secret; tags made from it could repeat a part
+    secret_scan.check({"content": memory.content})
     extracted = await extract_tags(memory.content)
+    secret_scan.check({"the suggested tags": extracted})
 
     existing = set(memory.tags or [])
     merged = list(existing | set(extracted))

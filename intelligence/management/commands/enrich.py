@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 
 from core.models import Memory
+from core.services.secret_scan import safe_text
 from intelligence.auto_tagger import enrich_tags
 from intelligence.entity_extractor import enrich_entities
 
@@ -51,15 +52,23 @@ class Command(BaseCommand):
 
         enriched = 0
         for memory in memories.iterator():
-            try:
-                if not entities_only:
-                    async_to_sync(enrich_tags)(memory.id)
-                if not tags_only:
-                    async_to_sync(enrich_entities)(memory.id)
+            # One failing must not skip the other
+            failures = []
+            for wanted, enrich in (
+                (not entities_only, enrich_tags),
+                (not tags_only, enrich_entities),
+            ):
+                try:
+                    if wanted:
+                        async_to_sync(enrich)(memory.id)
+                except Exception as exc:
+                    failures.append(safe_text(exc))
+            if failures:
+                reasons = " ".join(dict.fromkeys(failures))
+                self.stderr.write(f"\nFailed to enrich {memory.id}: {reasons}")
+            else:
                 enriched += 1
                 self.stdout.write(f"Enriched {enriched}/{total} memories", ending="\r")
                 self.stdout.flush()
-            except Exception as exc:
-                self.stderr.write(f"\nFailed to enrich {memory.id}: {exc}")
 
         self.stdout.write(f"\nEnriched {enriched}/{total} memories")

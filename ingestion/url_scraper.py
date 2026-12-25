@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from core.services import memory_service
+from core.services import memory_service, secret_scan
 
 from .chunker import chunk_text
 
@@ -94,6 +94,8 @@ async def scrape_url(
 
     Returns list of {id, chunk_index, status}.
     """
+    # First of all: resolving, fetching and httpx logging all expose the URL
+    secret_scan.check_url(url)
     _validate_url(url)
 
     html, final_url = await _fetch_with_redirects(url)
@@ -105,6 +107,9 @@ async def scrape_url(
     chunks = chunk_text(text)
     total_chunks = len(chunks)
     tags = list(tags or [])
+    secret_scan.check_document(
+        text, chunks, source=source, tags=tags, metadata={"title": title or "", "url": final_url}
+    )
 
     results = []
     for i, chunk_content in enumerate(chunks):
@@ -144,8 +149,10 @@ async def _fetch_with_redirects(url: str) -> tuple[str, str]:
                 location = resp.headers.get("location", "")
                 if not location:
                     raise ValueError("Redirect with no Location header")
+                secret_scan.check_url(location)
                 # Resolve relative redirects
                 redirect_url = str(resp.url.join(location))
+                secret_scan.check_url(redirect_url)
                 _validate_url(redirect_url)
                 current_url = redirect_url
                 continue

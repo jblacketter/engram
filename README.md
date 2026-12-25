@@ -280,6 +280,28 @@ exactly the pre-scoping single-user system.
 - Owner-surface writes are still discipline-based: the owner can create
   untagged memories (visible only to the owner surface).
 
+## Secrets are refused
+
+Anything that looks like a key, token or password is refused before it is
+embedded or stored, on every write path. The error names the rule and the line,
+never the value: `Blocked: content line 3 looks like a GitHub token. Remove it
+and try again.`
+
+- **Caught:** private keys, tokens in known formats (AWS, GitHub, GitLab, Slack,
+  OpenAI, Anthropic, Google, Stripe and others), JWTs, URLs with a password,
+  `Authorization` headers, and assignments such as `password: letmein` or
+  `API_KEY=...`.
+- **Not caught:** a password mentioned in a sentence, a token in a format we don't
+  know with no name next to it, anything encoded or split up, and personal data.
+  Treat this as a safety net.
+- **Documents:** one match blocks the whole file or page. In a batch or vault
+  import, the other documents still go in.
+- **Django admin:** memories can be viewed and deleted there, not added or edited.
+  Use REST or MCP to change one.
+- **Older memories:** `python manage.py scan_secrets` lists any that hold a
+  possible secret, by ID and line, without printing it. If a real one turns up,
+  rotate the key as well as deleting the memory.
+
 ## Project Structure
 
 ```

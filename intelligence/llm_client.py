@@ -47,5 +47,5 @@ async def chat_json(
     try:
         return json.loads(content)
     except json.JSONDecodeError:
-        logger.warning("Ollama returned non-JSON content: %s", content[:200])
+        logger.warning("Ollama returned non-JSON content (%d characters)", len(content))
         return {}

@@ -389,7 +389,7 @@ Decisions recorded 2026-07-11:
 ---
 
 ### Phase 15: Secret Blocking
-- **Status:** Planning
+- **Status:** In review
 - **Dependencies:** Phase 14
 - **Description:** The server refuses to store anything that looks like a key, token or password, on every write path. Plan: `docs/phases/secret-blocking.md`.
 - **Key Deliverables:**

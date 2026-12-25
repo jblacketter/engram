@@ -23,7 +23,7 @@ Arbiter rule (2026-12-24): no keys, secrets or passwords in engram.
    | Private keys | PEM `BEGIN ... PRIVATE KEY` blocks |
    | Provider tokens | AWS, GitHub, GitLab, Slack (tokens and webhook URLs), OpenAI, Anthropic, Google, Stripe, SendGrid, npm, PyPI, Hugging Face, Atlassian, Tailscale, and engram's own `egk_` keys, by their fixed prefix and length |
    | JWT | three base64url segments, the first starting `eyJ` |
-   | URL credentials | `scheme://user:password@host` |
+   | URL credentials | `scheme://user:<password>@host` |
    | Auth headers | `Authorization: Bearer` or `Basic` with a real value |
    | Password fields | `password`, `passwd`, `pwd`, `passphrase` with a value of 6+ characters, **no digit needed**, in one of three shapes: `NAME=value`, a quoted value, or `name: value` where that single word ends the line |
    | Other assignments | `secret`, `token`, `api_key`, `AccountKey` and similar names, or a password name in any other shape, then `:` or `=`, then a value of 8+ characters containing a digit |
@@ -71,6 +71,8 @@ Arbiter rule (2026-12-24): no keys, secrets or passwords in engram.
    - Batch: a blocked item is `{"index", "type", "status": "error", "code":
      "secret_detected", "error"}`. Other items are processed as usual and the HTTP
      status does not change.
+   - MCP argument errors (a wrong type) name the argument and never quote the
+     input, which the framework does by default.
    - MCP: the same sentence as the tool result, plus an instruction not to
      encode, split or disguise the value.
    - tagteam and identity sync: an entry in the existing `errors` report. The
@@ -160,7 +162,8 @@ person confirms remain the main safeguard.
    memories.
 4. Enrichment, automatic and through `manage.py enrich`, with a fake secret in the
    model's reply: the field is unchanged, the create still returns success, and
-   the other enrichment still runs. Same for an old row whose content has one.
+   the other enrichment still runs. For an old row whose content has one, both
+   are skipped before the model is called.
 5. With the fake value placed in turn in content, a tag, a disallowed domain tag, a
    metadata value, a metadata key, a file name, a file extension, the input URL,
    a redirect target, a batch `type` and a non-JSON model reply: no response,

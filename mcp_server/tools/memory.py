@@ -8,6 +8,7 @@ from asgiref.sync import sync_to_async
 from core.localtime import local_iso
 from core.models import Memory
 from core.services import memory_service, scoping
+from core.services.secret_scan import RETRY_RULE, SecretFound
 from mcp_server.auth import current_agent
 from mcp_server.server import mcp
 
@@ -41,6 +42,8 @@ async def store_memory(
             importance=importance,
         )
         return json.dumps({"id": str(mem.id), "status": "stored"})
+    except SecretFound as exc:
+        return f"{exc} {RETRY_RULE}"
     except (httpx.ConnectError, httpx.ConnectTimeout):
         return "Embedding service unavailable. Please check Ollama is running."
 
@@ -112,6 +115,8 @@ async def update_memory(
     try:
         mem = await memory_service.update_memory(uid, **fields)
         return json.dumps({"id": str(mem.id), "status": "updated"})
+    except SecretFound as exc:
+        return f"{exc} {RETRY_RULE}"
     except Memory.DoesNotExist:
         return f"Memory {memory_id} not found."
     except (httpx.ConnectError, httpx.ConnectTimeout):
