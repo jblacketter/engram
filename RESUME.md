@@ -81,8 +81,6 @@ No phase is active and none is queued. To start one, add it to
 
 ## Known issues
 
-- `POST /api/search/` returns `tags` as single characters and `metadata` as a
-  string, so the search page shows tags wrongly.
 - The engram database on this Mac was new and empty on 2026-12-24.
 
 `docs/workflows.md` belongs to tagteam and is replaced by `tagteam upgrade`.

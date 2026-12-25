@@ -1,3 +1,5 @@
+import json
+
 from django.db import connection
 
 
@@ -113,4 +115,9 @@ def build_hybrid_query(
         cursor.execute(sql, params)
         rows = cursor.fetchall()
 
-    return [dict(zip(columns, row)) for row in rows]
+    results = [dict(zip(columns, row)) for row in rows]
+    for result in results:
+        # Django leaves jsonb as text on raw cursors; only the ORM decodes it.
+        result["tags"] = json.loads(result["tags"])
+        result["metadata"] = json.loads(result["metadata"])
+    return results
