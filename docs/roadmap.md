@@ -401,6 +401,17 @@ Decisions recorded 2026-07-11:
 
 ---
 
+### Phase 16: Fly Secrets
+- **Status:** Planning
+- **Dependencies:** Phase 15
+- **Description:** Refuse Fly.io tokens, any value in a `fly secrets` command, and random-looking `_KEY` values, in every project. Plan: `docs/phases/fly-secrets.md`.
+- **Key Deliverables:**
+  - Three detector rules; every write path already uses the detector
+  - Secret names, placeholders and plain settings stay allowed
+- **Verify:** a fake Fly token and a fake `fly secrets set` are refused through MCP on bowie
+
+---
+
 ## Security Throughout
 
 - **Secrets:** `.env` gitignored, API keys stored as bcrypt hashes, Django `SECRET_KEY` per environment
