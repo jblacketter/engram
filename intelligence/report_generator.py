@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from asgiref.sync import sync_to_async
 from django.db.models import Min, Max
 
+from core.localtime import local_date
 from core.models import Memory
 
 
@@ -59,7 +60,7 @@ async def generate_report(days: int = 7) -> str:
     lines = [
         "# Engram Weekly Digest",
         "",
-        f"**Period:** {since.strftime('%Y-%m-%d')} to {now.strftime('%Y-%m-%d')}",
+        f"**Period:** {local_date(since)} to {local_date(now)}",
         "",
         "## Summary",
         "",
@@ -74,8 +75,7 @@ async def generate_report(days: int = 7) -> str:
 
     if agg.get("earliest") and agg.get("latest"):
         lines.append(
-            f"- **Date range:** {agg['earliest'].strftime('%Y-%m-%d')} to "
-            f"{agg['latest'].strftime('%Y-%m-%d')}"
+            f"- **Date range:** {local_date(agg['earliest'])} to {local_date(agg['latest'])}"
         )
 
     lines.append("")

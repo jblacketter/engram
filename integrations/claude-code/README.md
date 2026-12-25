@@ -10,6 +10,9 @@ Claude Code.
 claude mcp add --transport http --scope user engram http://localhost:8080/mcp
 ```
 
+For a server on another machine, connect each project with its own key instead:
+`scripts/connect_project.py`, described in `docs/deploy-windows-lan.md`.
+
 User scope makes the tools available in every project. Verify with
 `claude mcp list` (should show `engram … ✔ Connected` while the stack is
 running).
@@ -41,7 +44,8 @@ hook entry to what's there:
 ```
 
 Replace the path with this repository's absolute location. Optional env
-(set in your shell profile): `ENGRAM_API_URL` (default
+(best set per project, in the `env` block of its
+`.claude/settings.local.json`): `ENGRAM_API_URL` (default
 `http://localhost:8000/api`), `ENGRAM_REST_API_KEY` (if the API is
 secured), `ENGRAM_DOMAIN` (override domain resolution).
 

@@ -2,6 +2,7 @@ import re
 
 from django.core.management.base import BaseCommand, CommandError
 
+from core.localtime import local_iso
 from core.models import AgentKey
 from core.services import scoping
 
@@ -72,7 +73,7 @@ class Command(BaseCommand):
                 self.stdout.write("no agent keys")
             for key in keys:
                 status = "active" if key.is_active else "revoked"
-                last = key.last_used_at.isoformat() if key.last_used_at else "never"
+                last = local_iso(key.last_used_at) or "never"
                 self.stdout.write(
                     f"{key.name}: {status} | default={key.default_domain} "
                     f"| allowed={','.join(key.allowed_domains)} | last_used={last}"

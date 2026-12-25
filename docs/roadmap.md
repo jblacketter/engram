@@ -411,6 +411,5 @@ After all phases:
 See `docs/decision_log.md`
 
 ## Getting Started
-1. Use `/handoff-phase` to check current phase
-2. Use `/handoff-plan create [phase]` to start planning
-3. Use `/handoff-status` for project overview
+1. Use `/tagteam:handoff status` to see the current phase
+2. Use `/tagteam:handoff start [phase]` to start planning

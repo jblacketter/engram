@@ -79,7 +79,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+# Storage is always UTC; this is the zone dates are shown and read in
+TIME_ZONE = os.getenv("ENGRAM_TIME_ZONE") or "UTC"
 USE_I18N = True
 USE_TZ = True
 

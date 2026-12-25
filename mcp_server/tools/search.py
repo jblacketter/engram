@@ -1,10 +1,12 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 import httpx
+from django.utils import timezone
 
+from core.localtime import local_iso
 from core.models import Memory
 from core.services import memory_service, scoping, search_service
 from mcp_server.auth import current_agent
@@ -18,7 +20,7 @@ def _serialize_results(results: list[dict]) -> str:
             if isinstance(value, UUID):
                 r[key] = str(value)
             elif isinstance(value, datetime):
-                r[key] = value.isoformat()
+                r[key] = local_iso(value)
             elif isinstance(value, Decimal):
                 r[key] = float(value)
     return json.dumps(results, indent=2)
@@ -124,7 +126,7 @@ async def list_recent_memories(
         except ValueError:
             return f"Invalid 'after' value: {after!r}. Use ISO 8601, e.g. 2026-07-04."
         if after_dt.tzinfo is None:
-            after_dt = after_dt.replace(tzinfo=timezone.utc)
+            after_dt = timezone.make_aware(after_dt)
     try:
         tags = scoping.constrain_read_tags(await current_agent(), tags) or None
     except scoping.ScopeError as exc:
@@ -141,7 +143,7 @@ async def list_recent_memories(
             "source": m.source,
             "tags": m.tags,
             "importance": m.importance,
-            "created_at": m.created_at.isoformat(),
+            "created_at": local_iso(m.created_at),
         }
         for m in memories
     ]

@@ -35,6 +35,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 MAX_WALK = 20
 MAX_OUTPUT_BYTES = 4096
@@ -117,6 +118,18 @@ def sanitize(text):
     return text.replace("<", "‹").replace(">", "›")
 
 
+def local_day(timestamp):
+    """The calendar day of an API timestamp on this machine's clock."""
+    try:
+        # Python 3.9 and 3.10 do not accept a trailing Z
+        moment = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return str(timestamp or "")[:10]
+    if moment.tzinfo is None:
+        return timestamp[:10]
+    return moment.astimezone().date().isoformat()
+
+
 def build_context(domain, status_memories, recent_memories):
     """Assemble the context block.
 
@@ -146,7 +159,7 @@ def build_context(domain, status_memories, recent_memories):
             content = sanitize(" ".join(memory.get("content", "").split()))
             if len(content) > MEMORY_SNIPPET_CHARS:
                 content = content[:MEMORY_SNIPPET_CHARS] + "…"
-            created = sanitize(memory.get("created_at", ""))[:10]
+            created = sanitize(local_day(memory.get("created_at", "")))
             middle_lines.append(f"- [{created}] {content}")
     middle = "\n".join(middle_lines)
 
