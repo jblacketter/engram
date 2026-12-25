@@ -19,8 +19,7 @@ Nothing is opened to the LAN and Windows Firewall needs no changes.
 - Docker Desktop with WSL integration on for your distro, and an NVIDIA driver
   in Windows (the `ollama` service reserves a GPU).
 - Tailscale running **inside WSL**, with MagicDNS and HTTPS Certificates turned
-  on in the admin console, and your user as operator
-  (`sudo tailscale set --operator=$USER`).
+  on in the admin console.
 - Docker Desktop set to start at sign-in. It starts only after someone signs in
   to Windows, so engram stays down after a reboot until then.
 
@@ -41,6 +40,7 @@ Create `.env` (`chmod 600 .env`). Generate each secret with
 ```ini
 DJANGO_SECRET_KEY=<secret>
 DJANGO_ALLOWED_HOSTS=localhost,<machine>.<tailnet>.ts.net
+ENGRAM_TIME_ZONE=America/Los_Angeles
 ENGRAM_HTTPS_PORT=8444
 ENGRAM_HTTP_PORT=8081
 ENGRAM_PUBLIC_REST_URL=https://<machine>.<tailnet>.ts.net:8443/api
@@ -58,7 +58,7 @@ docker compose up -d --build
 docker compose exec ollama ollama pull nomic-embed-text
 docker compose exec django python manage.py migrate
 docker compose exec django python manage.py createsuperuser   # dashboard sign-in
-tailscale serve --bg --https=8443 https+insecure://127.0.0.1:8444
+sudo tailscale serve --bg --https=8443 https+insecure://127.0.0.1:8444
 ```
 
 Never use `tailscale funnel` here: it would publish engram to the internet.
@@ -75,17 +75,17 @@ The dashboard is at the same address. Sign in at `/admin/` first.
 
 ## Connect a project
 
-From the project's folder on your Mac:
+From the engram checkout on your Mac, with SSH access to the PC:
 
 ```bash
-claude mcp add --transport http --scope local engram \
-  https://<machine>.<tailnet>.ts.net:8443/mcp \
-  --header "Authorization: Bearer <MCP_API_KEY>"
+python3 scripts/connect_project.py ~/projects/my-project \
+  --url https://<machine>.<tailnet>.ts.net:8443 --ssh <user>@<machine>
 ```
 
-`--scope local` keeps the key out of the repository and the connection in this
-project only. To limit a tool to certain domains, give it an agent key instead
-(`manage.py agent_keys create`), then restart `mcp` after creating the first one.
+This gives Claude Code and Codex one key each, limited to that project's
+memories, and points the recall hook at this server. Keys go only into files git
+ignores. Run it again safely: a connected project is left alone. Revoke a key
+with `manage.py agent_keys revoke <name>`.
 
 ## Back up
 

@@ -13,6 +13,7 @@ deliberate host/admin action via the management command.
 
 from django.conf import settings
 
+from core.localtime import local_date
 from core.services import identity_service, memory_service
 from mcp_server.server import mcp
 
@@ -138,7 +139,7 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
             lines = ["### Recent checkpoints"]
             for cp in checkpoints:
                 snippet = _sanitize(_clip(" ".join(cp.content.split()), CHECKPOINT_CHARS))
-                lines.append(f"- [{cp.created_at.date().isoformat()}] {snippet}")
+                lines.append(f"- [{local_date(cp.created_at)}] {snippet}")
             variable.append("\n".join(lines))
 
     fixed_tail = [

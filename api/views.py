@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.localtime import local_iso
 from core.models import Memory
 from core.services import memory_service, scoping, search_service
 
@@ -199,8 +200,8 @@ class StatsView(APIView):
                 "by_source": by_source,
                 "top_tags": top_tags,
                 "date_range": {
-                    "earliest": (agg["earliest"].isoformat() if agg["earliest"] else None),
-                    "latest": agg["latest"].isoformat() if agg["latest"] else None,
+                    "earliest": local_iso(agg["earliest"]),
+                    "latest": local_iso(agg["latest"]),
                 },
             }
         )

@@ -5,6 +5,7 @@ import httpx
 
 from asgiref.sync import sync_to_async
 
+from core.localtime import local_iso
 from core.models import Memory
 from core.services import memory_service, scoping
 from mcp_server.auth import current_agent
@@ -67,8 +68,8 @@ async def get_memory(memory_id: str) -> str:
                 "metadata": mem.metadata,
                 "importance": mem.importance,
                 "access_count": mem.access_count,
-                "created_at": mem.created_at.isoformat(),
-                "updated_at": mem.updated_at.isoformat(),
+                "created_at": local_iso(mem.created_at),
+                "updated_at": local_iso(mem.updated_at),
             }
         )
     except Memory.DoesNotExist:

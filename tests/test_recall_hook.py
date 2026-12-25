@@ -83,7 +83,7 @@ class TestBuildContext:
         block = hook.build_context(
             "eng",
             [{"content": "# Status: eng\nGoal: ship", "created_at": "2026-07-10T00:00:00Z"}],
-            [{"content": "Fixed the tests", "created_at": "2026-07-11T00:00:00Z"}],
+            [{"content": "Fixed the tests", "created_at": "2026-07-11T12:00:00Z"}],
         )
         assert '<engram-context domain="eng">' in block
         assert "# Status: eng" in block
