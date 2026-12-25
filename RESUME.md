@@ -21,18 +21,17 @@ scoping, and scheduled maintenance.
 Checked on this Mac 2026-12-24:
 
 - The MCP registration is in place (user scope, port 8080).
-- The SessionStart recall hook is **not** in `~/.claude/settings.json`.
-  Reinstall it with step 2 of `integrations/claude-code/README.md`.
-- The `/engram` skill is installed but switched off (`skillOverrides` in
-  `~/.claude/settings.json`). Turn it back on to use `/engram checkpoint`.
-- The identity directory has been scaffolded but is not a git repository yet.
+- The SessionStart recall hook is installed in `~/.claude/settings.json`.
+- The `/engram` skill is installed and switched on.
+- The identity directory is a local git repository, still holding only the
+  placeholder templates.
 
 To finish the identity setup:
 
 1. Done: `.venv/bin/python manage.py init_identity`
 2. Edit `~/.engram/identity/identity.md` (who you are, house rules for
    agents) and `~/.engram/identity/projects/<domain>.md` per project;
-   delete the `example.md` placeholders; `git init` the directory.
+   delete the `example.md` placeholders; commit your changes there.
    The dashboard's Identity page can do the editing.
 3. `.venv/bin/python manage.py sync_identity`
 
@@ -78,10 +77,6 @@ Needs the hook and skill from First-use setup. Full conventions:
 No phase is active and none is queued. To start one, add it to
 `docs/roadmap.md` (status: Not Started), then run
 `/tagteam:handoff start <slug>`.
-
-## Known issues
-
-- The engram database on this Mac was new and empty on 2026-12-24.
 
 `docs/workflows.md` belongs to tagteam and is replaced by `tagteam upgrade`.
 Keep engram's own docs out of it; they live in `docs/daily-driver.md`.

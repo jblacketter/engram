@@ -357,6 +357,6 @@ docker exec -it engram-ollama-1 ollama list  # should show nomic-embed-text
 python manage.py migrate
 ```
 
-**Can't connect from another machine** -- Django/MCP need to bind to `0.0.0.0`, not just `localhost`. The dev server does this by default via `ALLOWED_HOSTS = ["*"]` in development settings. For prod, ensure your server IP is in `DJANGO_ALLOWED_HOSTS`.
+**Can't connect from another machine**: both servers listen on this machine only by default. For the API, run `python manage.py runserver 0.0.0.0:8000`. For MCP, set `MCP_API_KEY` first, then `MCP_HOST=0.0.0.0` in `.env`, and restart it. Without a key, anyone on your network could read and delete your memories. For regular LAN use, prefer the production setup behind nginx, and make sure your server IP is in `DJANGO_ALLOWED_HOSTS`.
 
 **Search returns nothing** -- The database might be empty. Check with `curl http://localhost:8000/api/stats/`. Store some test memories first.
