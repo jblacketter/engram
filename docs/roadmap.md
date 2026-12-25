@@ -407,7 +407,7 @@ Decisions recorded 2026-07-11:
 - **Description:** Refuse Fly.io tokens, any value in a `fly secrets` command, and random-looking `_KEY` values, in every project. Plan: `docs/phases/fly-secrets.md`.
 - **Key Deliverables:**
   - Three detector rules; every write path already uses the detector
-  - Secret names, placeholders and plain settings stay allowed
+  - Secret names and whole-value placeholders stay allowed
 - **Verify:** a fake Fly token and a fake `fly secrets set` are refused through MCP on bowie
 
 ---
