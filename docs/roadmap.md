@@ -388,6 +388,19 @@ Decisions recorded 2026-07-11:
 
 ---
 
+### Phase 15: Secret Blocking
+- **Status:** Planning
+- **Dependencies:** Phase 14
+- **Description:** The server refuses to store anything that looks like a key, token or password, on every write path. Plan: `docs/phases/secret-blocking.md`.
+- **Key Deliverables:**
+  - Detector with fixed-format and assignment rules; no new dependency
+  - Enforcement before embedding, and before the first chunk of an ingested document
+  - Refusals name the rule and line, never the value
+  - `manage.py scan_secrets` for rows already stored
+- **Verify:** a fake token is refused through MCP, REST, ingestion and admin, and nothing is stored
+
+---
+
 ## Security Throughout
 
 - **Secrets:** `.env` gitignored, API keys stored as bcrypt hashes, Django `SECRET_KEY` per environment
