@@ -123,7 +123,10 @@ class IngestURLSerializer(serializers.Serializer):
 class IngestBatchItemSerializer(serializers.Serializer):
     """Single item in a batch ingestion request."""
 
-    type = serializers.ChoiceField(choices=["file", "url"])
+    # The default message quotes the input, which could be a misplaced secret
+    type = serializers.ChoiceField(
+        choices=["file", "url"], error_messages={"invalid_choice": "Must be 'file' or 'url'."}
+    )
     # URL fields
     url = serializers.URLField(required=False)
     # File fields (base64)

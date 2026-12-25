@@ -4,6 +4,7 @@ import base64
 import json
 
 from core.services import scoping
+from core.services.secret_scan import RETRY_RULE, SecretFound, safe_text
 from ingestion.file_ingestor import ingest_file as _ingest_file
 from ingestion.url_scraper import SSRFError, scrape_url
 from mcp_server.auth import current_agent
@@ -30,10 +31,12 @@ async def store_from_url(
                 "results": results,
             }
         )
+    except SecretFound as exc:
+        return f"{exc} {RETRY_RULE}"
     except SSRFError as exc:
-        return f"SSRF validation failed: {exc}"
+        return safe_text(f"SSRF validation failed: {exc}")
     except Exception as exc:
-        return f"Error ingesting URL: {exc}"
+        return safe_text(f"Error ingesting URL: {exc}")
 
 
 @mcp.tool()
@@ -67,5 +70,7 @@ async def ingest_file(
                 "results": results,
             }
         )
+    except SecretFound as exc:
+        return f"{exc} {RETRY_RULE}"
     except Exception as exc:
-        return f"Error ingesting file: {exc}"
+        return safe_text(f"Error ingesting file: {exc}")

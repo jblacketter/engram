@@ -6,6 +6,27 @@ This log tracks important decisions made during the project.
 
 ---
 
+## 2026-12-24: The server refuses secrets on every write path
+
+**Decision:** Text that looks like a key, token or password is refused before it
+is embedded or stored. There is no override and no redaction. Memories in the
+Django admin are now view and delete only.
+
+**Why:** Memories are read back by every connected agent, and embedding can fall
+back to a cloud provider. Refusing keeps the rule simple, and a false alarm costs
+one rewording. The admin saved around the service, so it skipped the check and
+also left the search embedding stale.
+
+**Alternatives considered:** redacting the value (hides a leak that needs a key
+rotation); a scanning library (new dependency, and its generic rules were noisy
+on our own docs).
+
+**Decided By:** Human (block secrets); lead and reviewer (rules and admin change)
+
+**Phase:** 15, `docs/phases/secret-blocking.md`
+
+---
+
 ## 2026-12-24: The dashboard edits identity files, behind an owner-only guard
 
 **Decision:** Identity files are editable from the dashboard. Every dashboard

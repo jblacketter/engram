@@ -2,6 +2,8 @@
 
 from django.core.management.base import BaseCommand, CommandError
 
+from core.services.secret_scan import safe_label, safe_text
+
 from asgiref.sync import async_to_sync
 
 
@@ -40,10 +42,10 @@ class Command(BaseCommand):
                 tags=tags,
             )
         except Exception as exc:
-            raise CommandError(str(exc))
+            raise CommandError(safe_text(exc)) from None
 
         ok = sum(1 for r in results if r["status"] == "ok")
-        self.stdout.write(f"Ingested {file_path}: {ok} memories created")
+        self.stdout.write(f"Ingested {safe_label(file_path)}: {ok} memories created")
 
     def _ingest_url(self, url, source, tags):
         from ingestion.url_scraper import scrape_url
@@ -56,7 +58,7 @@ class Command(BaseCommand):
                 tags=tags,
             )
         except Exception as exc:
-            raise CommandError(str(exc))
+            raise CommandError(safe_text(exc)) from None
 
         ok = sum(1 for r in results if r["status"] == "ok")
         self.stdout.write(f"Ingested {url}: {ok} memories created")
@@ -72,7 +74,7 @@ class Command(BaseCommand):
                 extra_tags=tags,
             )
         except Exception as exc:
-            raise CommandError(str(exc))
+            raise CommandError(safe_text(exc)) from None
 
         ok_count = sum(1 for r in results if r["status"] == "ok")
         err_count = sum(1 for r in results if r["status"] == "error")

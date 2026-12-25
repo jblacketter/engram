@@ -68,6 +68,13 @@ search.
    per project (time-bounded via `list_recent_memories(after=...)`) and
    proposes snapshot updates.
 
+## If a memory is refused
+
+Engram refuses text that looks like a key, token or password, and says which line.
+Take the value out and write where it is kept instead ("the QA login is in
+1Password"). Placeholders such as `<password>` are fine. To check what is already
+stored, run `python manage.py scan_secrets`.
+
 ## Adoption tracking
 
 Real-world usage is logged in `docs/adoption-log.md`. The Phase 12

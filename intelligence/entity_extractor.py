@@ -5,6 +5,7 @@ from uuid import UUID
 from asgiref.sync import sync_to_async
 
 from core.models import Memory
+from core.services import secret_scan
 from intelligence.llm_client import OllamaUnavailableError, chat_json
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,7 @@ async def extract_entities(content: str) -> dict[str, list[str]]:
     """Extract named entities. Returns dict with people, projects, organizations, technologies."""
     try:
         result = await chat_json(SYSTEM_PROMPT, content)
+        secret_scan.check({"the suggested entities": result})
         if isinstance(result, dict) and any(cat in result for cat in ENTITY_CATEGORIES):
             validated = _validate_entities(result)
             if any(validated[cat] for cat in ENTITY_CATEGORIES):
@@ -161,7 +163,10 @@ def _merge_entities(
 async def enrich_entities(memory_id: UUID) -> dict[str, list[str]]:
     """Load memory, extract entities, store in metadata['entities'], save."""
     memory = await sync_to_async(Memory.objects.get)(pk=memory_id)
+    # An older memory may hold a secret; entities made from it could repeat it
+    secret_scan.check({"content": memory.content})
     extracted = await extract_entities(memory.content)
+    secret_scan.check({"the suggested entities": extracted})
 
     existing = memory.metadata.get("entities", {})
     merged = _merge_entities(existing, extracted)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core.services import memory_service
+from core.services import memory_service, secret_scan
 
 from .chunker import chunk_text
 
@@ -41,13 +41,14 @@ async def import_vault(
             )
             results.extend(note_results)
         except Exception as exc:
-            results.append(
-                {
-                    "file": str(md_file.relative_to(vault)),
-                    "status": "error",
-                    "error": str(exc),
-                }
-            )
+            result = {
+                "file": secret_scan.safe_label(md_file.relative_to(vault)),
+                "status": "error",
+                "error": secret_scan.safe_text(exc),
+            }
+            if isinstance(exc, secret_scan.SecretFound):
+                result["code"] = exc.code
+            results.append(result)
 
     return results
 
@@ -72,6 +73,11 @@ async def _import_note(
 
     chunks = chunk_text(body)
     total_chunks = len(chunks)
+    # The raw note, so line numbers match the file and frontmatter is included
+    secret_scan.check({"the file name": relative})
+    secret_scan.check_document(
+        raw, chunks, source=source, tags=all_tags, metadata={"frontmatter": frontmatter}
+    )
 
     results = []
     for i, chunk_content in enumerate(chunks):

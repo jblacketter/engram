@@ -20,7 +20,7 @@ from pathlib import Path
 from asgiref.sync import sync_to_async
 
 from core.models import Memory
-from core.services import memory_service
+from core.services import memory_service, secret_scan
 
 PROVENANCE_SYSTEM = "tagteam"
 DOMAIN_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
@@ -103,7 +103,7 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
     repo = repo.resolve()
     slug = domain or normalize_domain(repo.name)
     if not slug or not DOMAIN_SLUG_RE.match(slug):
-        raise ValueError(f"invalid domain slug: {domain or repo.name!r}")
+        raise ValueError(f"invalid domain slug: {secret_scan.safe_label(domain or repo.name)!r}")
 
     export_files = sorted(repo.glob(EXPORT_GLOB))
     report["files"] = len(export_files)
@@ -126,7 +126,9 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
             report["malformed_lines"] += malformed
             content = summarize_cycle(phase, ctype, rounds)
         except OSError as exc:
-            report["errors"].append(f"{path.name}: {type(exc).__name__}: {exc}")
+            report["errors"].append(
+                f"{secret_scan.safe_label(path.name)}: {type(exc).__name__}: {exc}"
+            )
             continue
 
         if content is None:
@@ -169,6 +171,8 @@ async def ingest_repo(repo: Path, domain: str | None = None) -> dict:
                     )
                     report["updated"].append(f"{path.name} -> {existing.id}")
         except Exception as exc:
-            report["errors"].append(f"{path.name}: {type(exc).__name__}: {exc}")
+            report["errors"].append(
+                f"{secret_scan.safe_label(path.name)}: {type(exc).__name__}: {exc}"
+            )
 
-    return report
+    return secret_scan.safe_report(report)

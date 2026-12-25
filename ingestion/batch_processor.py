@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from core.services.secret_scan import SecretFound, safe_label, safe_text
+
 from .file_ingestor import ingest_file
 from .url_scraper import scrape_url
 
@@ -59,20 +61,21 @@ async def process_batch(
                 results.append(
                     {
                         "index": i,
-                        "type": item_type,
+                        "type": safe_label(item_type),
                         "status": "error",
-                        "error": f"Unknown item type: {item_type}",
+                        "error": f"Unknown item type: {safe_label(item_type)}",
                     }
                 )
         except Exception as exc:
-            results.append(
-                {
-                    "index": i,
-                    "type": item_type,
-                    "status": "error",
-                    "error": str(exc),
-                }
-            )
+            result = {
+                "index": i,
+                "type": item_type,
+                "status": "error",
+                "error": safe_text(exc),
+            }
+            if isinstance(exc, SecretFound):
+                result["code"] = exc.code
+            results.append(result)
 
         if on_progress:
             on_progress(i + 1, total)

@@ -2,6 +2,7 @@ from asgiref.sync import async_to_sync
 from django.core.management.base import BaseCommand
 
 from core.services import memory_service
+from core.services.secret_scan import safe_text
 from intelligence.memory_decay import run_decay
 from intelligence.report_generator import generate_report
 
@@ -33,7 +34,7 @@ class Command(BaseCommand):
             changes = async_to_sync(run_decay)()
             self.stdout.write(f"decay: {len(changes)} memories updated")
         except Exception as exc:
-            self.stderr.write(f"decay failed: {type(exc).__name__}: {exc}")
+            self.stderr.write(safe_text(f"decay failed: {type(exc).__name__}: {exc}"))
             raise SystemExit(1)
 
         if not options["digest"]:
@@ -50,5 +51,5 @@ class Command(BaseCommand):
             self.stdout.write(f"digest: stored as memory {memory.id}")
             self.stdout.write(report)
         except Exception as exc:
-            self.stderr.write(f"digest failed: {type(exc).__name__}: {exc}")
+            self.stderr.write(safe_text(f"digest failed: {type(exc).__name__}: {exc}"))
             raise SystemExit(1)

@@ -37,7 +37,7 @@ from django.conf import settings
 from django.db import connection
 
 from core.models import Memory
-from core.services import memory_service
+from core.services import memory_service, secret_scan
 
 PROVENANCE_SYSTEM = "identity_sync"
 MAX_FILE_BYTES = 262144  # 256 KiB, exact: this many bytes allowed, more rejected
@@ -548,7 +548,7 @@ async def sync(
     try:
         if not await sync_to_async(lock.acquire)():
             raise IdentitySyncBusy()
-        return await _sync(root, prune, repair_duplicates)
+        return secret_scan.safe_report(await _sync(root, prune, repair_duplicates))
     finally:
         await sync_to_async(lock.release)()
 
@@ -638,7 +638,9 @@ async def _sync(root: Path, prune: bool, repair_duplicates: bool) -> dict:
                     )
                     report["updated"].append(f"{relpath} -> {existing.id}")
         except Exception as exc:  # embed failure etc. — existing row untouched
-            report["errors"].append(f"{relpath}: {type(exc).__name__}: {exc}")
+            report["errors"].append(
+                f"{secret_scan.safe_label(relpath)}: {type(exc).__name__}: {exc}"
+            )
 
     orphans = await sync_to_async(_orphan_rows)(current_keys)
     for orphan in orphans:
