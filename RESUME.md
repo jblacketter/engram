@@ -6,8 +6,8 @@
 
 All five revival phases (9–13) are **approved through full lead/reviewer
 tagteam cycles** (lead: claude, reviewer: codex). So is Phase 14, the status
-dashboard (2026-12-24), and Phase 15, secret blocking (2026-12-24): 850
-backend tests green.
+dashboard (2026-12-24), Phase 15, secret blocking (2026-12-24), and
+Phase 16, Fly secrets (2026-12-24): 1114 backend tests green.
 Full history: `docs/roadmap.md` (statuses), `docs/handoffs/*.jsonl` (review
 rounds), `docs/decision_log.md` (decisions), `docs/adoption-log.md`
 (usage evidence + open decision gate).
