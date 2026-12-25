@@ -1,0 +1,30 @@
+{
+  "state": "approved",
+  "ready_for": null,
+  "round": 2,
+  "phase": "status-dashboard",
+  "type": "plan",
+  "lead": "claude",
+  "reviewer": "codex",
+  "date": "2026-12-24",
+  "baseline": {
+    "sha": "536c55915b38fa0f2ae5343e9108e8b9a3cbdd54",
+    "dirty_paths": [
+      " M docs/roadmap.md",
+      "?? docs/phases/status-dashboard.md"
+    ],
+    "captured_at": "2026-12-24T23:44:21.349378+00:00",
+    "source": "plan-init"
+  },
+  "impl_boundary": {
+    "sha": "536c55915b38fa0f2ae5343e9108e8b9a3cbdd54",
+    "dirty": {
+      "docs/roadmap.md": "6e412bb9237d016d07140351970d8ed36bfe5e2f6e1ebb8ea7263fa08cdd04fd",
+      "docs/handoffs/status-dashboard_plan_rounds.jsonl": "0ba89655008f2a291a7d4e4a90d179b84c7e9aef6fd452f2339717589008d5bf",
+      "docs/handoffs/status-dashboard_plan_status.json": "2090e41dfd4f4b30070840df5d65e005cd642354ded2e5b388afbbc51938ae7b",
+      "docs/phases/status-dashboard.md": "044b1c8f5374c68f954ad83c8fff3d8d3c25df8fa2dd217edb6c98fea79a62f0"
+    },
+    "captured_at": "2026-12-24T23:46:09.993264+00:00",
+    "source": "plan-approve"
+  }
+}

@@ -6,6 +6,24 @@ This log tracks important decisions made during the project.
 
 ---
 
+## 2026-12-24: The dashboard edits identity files, behind an owner-only guard
+
+**Decision:** Identity files are editable from the dashboard. Every dashboard
+endpoint is owner-only, and production stays read-only because its containers
+mount the directory `:ro`. Saving a file and syncing it to search are separate
+actions.
+
+**Why:** Editing files outside the project was the main friction reported in
+July. `identity.md` is served to agents as trusted instructions, so an open
+endpoint would be a lasting prompt-injection path. Development CORS was narrowed
+for the same reason.
+
+**Decided By:** Human (editing); lead and reviewer (guard and sync lock)
+
+**Phase:** 14, `docs/phases/status-dashboard.md`
+
+---
+
 ## 2026-07-12: Project-model checkpoint — deferred (insufficient evidence)
 
 **Decision:** Defer the soft-tags-vs-workspace-column decision. Soft `domain:` tags remain the project model. Per-agent authorization (Phase 12) proceeds independently.

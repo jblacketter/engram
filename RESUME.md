@@ -1,12 +1,12 @@
 # Resume Here
 
-*Last updated: 2026-12-24. Revival roadmap complete (2026-07-12); no cycle active.*
+*Last updated: 2026-12-24. Revival roadmap complete (2026-07-12).*
 
 ## Where things stand
 
 All five revival phases (9–13) are **approved through full lead/reviewer
-tagteam cycles** (lead: claude, reviewer: codex). 487 backend tests green
-as of 2026-07-12 (not re-run since).
+tagteam cycles** (lead: claude, reviewer: codex). So is Phase 14, the status
+dashboard (2026-12-24): 695 backend and 21 frontend tests green.
 Full history: `docs/roadmap.md` (statuses), `docs/handoffs/*.jsonl` (review
 rounds), `docs/decision_log.md` (decisions), `docs/adoption-log.md`
 (usage evidence + open decision gate).
@@ -33,7 +33,7 @@ To finish the identity setup:
 2. Edit `~/.engram/identity/identity.md` (who you are, house rules for
    agents) and `~/.engram/identity/projects/<domain>.md` per project;
    delete the `example.md` placeholders; `git init` the directory.
-   *(Known friction: this lives outside the project — see Future ideas.)*
+   The dashboard's Identity page can do the editing.
 3. `.venv/bin/python manage.py sync_identity`
 
 ## Starting the stack (after a reboot)
@@ -43,6 +43,7 @@ Start Docker Desktop first, then:
 ```bash
 cd ~/projects/engram
 docker compose up -d db
+.venv/bin/python manage.py migrate      # needed on a new, empty database
 .venv/bin/python manage.py runserver 8000 &
 .venv/bin/python -m mcp_server &
 ```
@@ -74,22 +75,15 @@ Needs the hook and skill from First-use setup. Full conventions:
 ## Resuming the tagteam workflow
 
 `/tagteam:handoff status` orients Claude; Codex reads `tagteam contract`.
-Phase 14 (dashboard) is the only roadmap phase not started, and it is still
-a sketch. To begin it, agree on the approach, write its plan in
-`docs/phases/`, then run `/tagteam:handoff start <slug>`
-(`tagteam roadmap ready` prints the slug).
+No phase is active and none is queued. To start one, add it to
+`docs/roadmap.md` (status: Not Started), then run
+`/tagteam:handoff start <slug>`.
+
+## Known issues
+
+- `POST /api/search/` returns `tags` as single characters and `metadata` as a
+  string, so the search page shows tags wrongly.
+- The engram database on this Mac was new and empty on 2026-12-24.
 
 `docs/workflows.md` belongs to tagteam and is replaced by `tagteam upgrade`.
 Keep engram's own docs out of it; they live in `docs/daily-driver.md`.
-
-## Future ideas (captured 2026-07-12, not yet planned)
-
-- **Dashboard for the agent-OS layer** (candidate Phase 14): the existing
-  React dashboard shows raw memories/analytics, but nothing surfaces the
-  revival-layer concepts — per-project status snapshots, checkpoints,
-  adoption trial, identity files, agent keys, digest history. A
-  status-centric view could make daily use much more tangible.
-- **Identity-location friction:** markdown files outside the project
-  (`~/.engram/identity`) are awkward to work with day-to-day. Options to
-  explore in the dashboard phase: edit identity/project files through the
-  dashboard, or rethink where the identity repo lives.

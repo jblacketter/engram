@@ -34,11 +34,15 @@ class Command(BaseCommand):
                 f"identity directory not found: {root} — run `python manage.py init_identity` first"
             )
             raise SystemExit(1)
-        report = async_to_sync(identity_service.sync)(
-            root,
-            prune=options["prune"],
-            repair_duplicates=options["repair_duplicates"],
-        )
+        try:
+            report = async_to_sync(identity_service.sync)(
+                root,
+                prune=options["prune"],
+                repair_duplicates=options["repair_duplicates"],
+            )
+        except identity_service.IdentitySyncBusy as exc:
+            self.stderr.write(str(exc))
+            raise SystemExit(1) from exc
         for outcome in (
             "created",
             "updated",

@@ -2,7 +2,9 @@ import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 const navItems = [
-  { to: "/", label: "Home" },
+  { to: "/", label: "Projects" },
+  { to: "/identity", label: "Identity" },
+  { to: "/memories", label: "Memories" },
   { to: "/search", label: "Search" },
   { to: "/graph", label: "Graph" },
   { to: "/analytics", label: "Analytics" },

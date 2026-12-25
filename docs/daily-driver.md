@@ -126,6 +126,33 @@ citable evidence for status proposals. The exports are refresh-able with
 database (`.tagteam/tagteam.db`) is the source of truth and is never
 parsed; engram never writes tagteam state.
 
+## Dashboard
+
+With the stack running, open `http://localhost:8000/` (after
+`npm run build` in `frontend/`) or run `npm run dev` there and open
+`http://localhost:5173/`.
+
+- **Projects** (home): latest status snapshot and checkpoint timeline per
+  domain.
+- **Identity:** view, edit and create the files in `ENGRAM_IDENTITY_DIR`.
+  Saving takes effect for agents at once; press **Sync to search** to update
+  semantic search. If a file changed on disk since you opened it, nothing is
+  overwritten until you choose. Deleting files, pruning and repairing stay on
+  the command line.
+- **Settings:** agent-key details (never the key) and recent digests.
+
+Symlinks inside the identity directory are listed but not opened. Where the
+directory is mounted read-only, as in the production compose file, the page is
+view-only.
+
+**Who can use it:** the owner only, meaning the global `REST_API_KEY` or a
+logged-in Django session (sign in at `/admin/`). Agent keys are refused. With no
+`REST_API_KEY` set, development settings also accept requests made directly from
+this machine; production settings never do.
+
+Only one identity sync runs at a time per database. A second one, from the
+dashboard, the CLI or MCP, stops and says so.
+
 ## Per-agent keys (agent-scoping)
 
 Every agent/tool can hold its own `egk_…` key bound to a default domain
