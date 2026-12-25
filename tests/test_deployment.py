@@ -1,6 +1,12 @@
 """Tests for production deployment configuration files."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
+import yaml
 
 BASE = Path(__file__).resolve().parent.parent
 
@@ -56,7 +62,8 @@ class TestDockerfileMcp:
 
     def test_dockerfile_mcp_runs_mcp_server(self):
         content = (BASE / "Dockerfile.mcp").read_text()
-        assert "mcp_server.server" in content
+        # "-m mcp_server.server" would serve an instance without any tools
+        assert 'CMD ["python", "-m", "mcp_server"]' in content
 
 
 class TestEntrypoint:
@@ -74,8 +81,6 @@ class TestEntrypoint:
         assert 'exec "$@"' in content
 
     def test_entrypoint_is_executable(self):
-        import os
-
         path = BASE / "docker" / "entrypoint.sh"
         assert os.access(path, os.X_OK)
 
@@ -131,6 +136,28 @@ class TestDockerComposeProd:
         content = (BASE / "docker-compose.prod.yml").read_text()
         assert "staticfiles" in content
 
+    def _services(self):
+        return yaml.safe_load((BASE / "docker-compose.prod.yml").read_text())["services"]
+
+    def test_long_running_services_restart(self):
+        services = self._services()
+        for name in ("nginx", "django", "mcp", "db", "ollama"):
+            assert services[name]["restart"] == "unless-stopped", name
+
+    def test_published_on_loopback_by_default(self):
+        for port in self._services()["nginx"]["ports"]:
+            assert port.startswith("${ENGRAM_BIND:-127.0.0.1}:"), port
+
+    def test_refuses_to_start_without_keys(self):
+        services = self._services()
+        assert services["django"]["environment"]["REST_API_KEY"].startswith("${REST_API_KEY:?")
+        assert services["mcp"]["environment"]["MCP_API_KEY"].startswith("${MCP_API_KEY:?")
+
+    def test_image_builds_the_dashboard(self):
+        content = (BASE / "Dockerfile").read_text()
+        assert "npm run build" in content
+        assert "COPY --from=frontend /frontend/dist ./frontend/dist" in content
+
 
 class TestNginxConfig:
     """Validate nginx configuration."""
@@ -155,6 +182,16 @@ class TestNginxConfig:
         content = (BASE / "nginx" / "nginx.conf").read_text()
         assert "proxy_pass http://mcp:8080" in content
 
+    def test_nginx_maps_both_mcp_paths_to_the_endpoint(self):
+        content = (BASE / "nginx" / "nginx.conf").read_text()
+        assert "location ~ ^/mcp/?$" in content
+        assert "rewrite ^ /mcp break;" in content
+
+    def test_nginx_keeps_the_port_in_host(self):
+        content = (BASE / "nginx" / "nginx.conf").read_text()
+        assert "proxy_set_header Host $http_host;" in content
+        assert "proxy_set_header Host $host;" not in content
+
     def test_nginx_serves_static_files(self):
         content = (BASE / "nginx" / "nginx.conf").read_text()
         assert "location /static/" in content
@@ -173,8 +210,6 @@ class TestScripts:
     """Validate shell scripts."""
 
     def test_generate_certs_exists_and_executable(self):
-        import os
-
         path = BASE / "scripts" / "generate_certs.sh"
         assert path.is_file()
         assert os.access(path, os.X_OK)
@@ -186,8 +221,6 @@ class TestScripts:
         assert "openssl" in content
 
     def test_backup_exists_and_executable(self):
-        import os
-
         path = BASE / "scripts" / "backup.sh"
         assert path.is_file()
         assert os.access(path, os.X_OK)
@@ -198,8 +231,6 @@ class TestScripts:
         assert "-Fc" in content
 
     def test_restore_exists_and_executable(self):
-        import os
-
         path = BASE / "scripts" / "restore.sh"
         assert path.is_file()
         assert os.access(path, os.X_OK)
@@ -232,6 +263,32 @@ class TestProductionSettings:
     def test_ssl_redirect_enabled(self):
         content = (BASE / "engram" / "settings" / "production.py").read_text()
         assert "SECURE_SSL_REDIRECT = True" in content
+
+    @pytest.mark.parametrize("cors,expected", [("", []), ("https://a, https://b", 2)])
+    def test_production_health_and_cors(self, cors, expected, tmp_path):
+        env = {
+            **os.environ,
+            "PYTHONPATH": str(BASE),
+            "DJANGO_SETTINGS_MODULE": "engram.settings.production",
+            "DJANGO_SECRET_KEY": "test",
+            "DJANGO_ALLOWED_HOSTS": "localhost",
+            "CORS_ALLOWED_ORIGINS": cors,
+        }
+        code = (
+            "import django; django.setup()\n"
+            "from django.conf import settings\n"
+            "from django.test import RequestFactory\n"
+            "from django.middleware.security import SecurityMiddleware\n"
+            "m = SecurityMiddleware(lambda r: None)\n"
+            "f = RequestFactory(headers={'host': 'localhost'})\n"
+            "print(settings.CORS_ALLOWED_ORIGINS, m.process_request(f.get('/api/health/')),"
+            " m.process_request(f.get('/api/stats/')).status_code, sep='|')"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code], env=env, cwd=tmp_path, capture_output=True, text=True
+        )
+        origins = ["https://a", "https://b"] if expected else []
+        assert result.stdout.strip() == f"{origins}|None|301", result.stderr
 
 
 class TestDockerignore:

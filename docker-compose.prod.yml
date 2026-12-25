@@ -1,23 +1,31 @@
 services:
   nginx:
+    restart: unless-stopped
     image: nginx:1.29.4-alpine
     ports:
-      - "443:443"
-      - "80:80"
+      # This machine only, unless ENGRAM_BIND says otherwise
+      - "${ENGRAM_BIND:-127.0.0.1}:${ENGRAM_HTTPS_PORT:-443}:443"
+      - "${ENGRAM_BIND:-127.0.0.1}:${ENGRAM_HTTP_PORT:-80}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./certs:/etc/nginx/certs:ro
       - staticfiles:/app/staticfiles:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
+    # restart: nginx remembers container addresses, so it must restart with them
     depends_on:
-      - django
-      - mcp
+      django:
+        condition: service_started
+        restart: true
+      mcp:
+        condition: service_started
+        restart: true
 
   django:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile
@@ -27,6 +35,8 @@ services:
       POSTGRES_HOST: db
       OLLAMA_BASE_URL: http://ollama:11434
       ENGRAM_IDENTITY_DIR: /identity
+      # Without a key the API would be open to everyone who can reach it
+      REST_API_KEY: ${REST_API_KEY:?set REST_API_KEY in .env}
     volumes:
       - staticfiles:/app/staticfiles
       - ${ENGRAM_IDENTITY_HOST_DIR:-~/.engram/identity}:/identity:ro
@@ -43,6 +53,7 @@ services:
       start_period: 30s
 
   mcp:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile.mcp
@@ -54,6 +65,7 @@ services:
       ENGRAM_IDENTITY_DIR: /identity
       # nginx reaches this container over the compose network; the port is not published
       MCP_HOST: 0.0.0.0
+      MCP_API_KEY: ${MCP_API_KEY:?set MCP_API_KEY in .env}
     volumes:
       - ${ENGRAM_IDENTITY_HOST_DIR:-~/.engram/identity}:/identity:ro
     depends_on:
@@ -102,11 +114,12 @@ services:
         done
 
   db:
+    restart: unless-stopped
     image: pgvector/pgvector:0.8.5-pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-engram}
       POSTGRES_USER: ${POSTGRES_USER:-engram}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-init-pgvector.sql
@@ -119,6 +132,7 @@ services:
       - "5432"
 
   ollama:
+    restart: unless-stopped
     image: ollama/ollama:0.31.2
     volumes:
       - ollama_models:/root/.ollama
@@ -132,7 +146,7 @@ services:
     expose:
       - "11434"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:11434/ || exit 1"]
+      test: ["CMD-SHELL", "ollama list || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -6,4 +6,6 @@ ENV DJANGO_SETTINGS_MODULE=engram.settings.production
 # Containers must listen beyond their own loopback to be reachable
 ENV MCP_HOST=0.0.0.0
 EXPOSE 8080
-CMD ["python", "-m", "mcp_server.server"]
+# Not mcp_server.server: run as a script, that module loads twice and the
+# tools register on the copy that is not served
+CMD ["python", "-m", "mcp_server"]
