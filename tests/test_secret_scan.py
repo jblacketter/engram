@@ -5,6 +5,7 @@ protection included, do not see a token in this file.
 """
 
 import random
+import re
 import time
 
 import pytest
@@ -302,6 +303,27 @@ def test_literal_piped_into_a_secrets_command(feed, command):
         f"{SET}A=$A && {SET}B=abc",
         f"{SET}A=$A; echo abc | {IMPORT}",
         "fly secrets -a app set A=abc",
+        'fly secrets -a "$APP" set A=abc',
+        "fly secrets -a 'my app' set A=abc",
+        'fly secrets --app="myapp" set A=abc',
+        "fly secrets --app=$(cat app) set A=abc",
+        "fly secrets --stage --detach -a x --config y --debug --verbose set A=abc",
+        "fly secrets -a secrets set A=abc",
+        'fly secrets "set" A=abc',
+        f'echo abc | {IMPORT[:-7]} -a "$APP" import',
+        f'echo abc | {IMPORT[:-7]} --app="myapp" import',
+        # The rest of the line that opens a here-document runs as well
+        *(
+            f"{IMPORT} <<X {rest}\nA=$A\nX\n"
+            for rest in (
+                f"&& {SET}B=abc",
+                f"; {SET}B=abc",
+                f"&& echo abc | {IMPORT}",
+                f"&& {IMPORT} <<Y",
+            )
+        ),
+        f"{IMPORT} <<X; echo abc |\nA=$A\nX\n{IMPORT}",
+        f"{IMPORT} <<X && \\\n{SET}B=abc\nA=$A\nX\n",
         "doppler secrets set A=abc",
     ],
 )
@@ -357,6 +379,11 @@ def test_literal_in_other_secrets_commands(text):
         f"printf 'A=%s\\n' \"$A\" | {IMPORT}",
         f'echo "A=$A" | {IMPORT}',
         f"true || {IMPORT}",
+        'fly secrets -a "$APP" set A=$A',
+        'fly secrets --app="myapp" set A=<value>',
+        f'cat .env | {IMPORT[:-7]} -a "$APP" import',
+        f"{IMPORT} <<X && echo done\nA=$A\nX\n",
+        f"{IMPORT} <<X; echo done # note\nA=$A\nX\nB=abc",
         f"grep a b | sort; {IMPORT}",
         f"{IMPORT} <<X\n# note\n\nA=$A\nexport B=<b> # note\nX\nC=abc",
         f"  {IMPORT} <<'X'\n  A=$A\n  X\n",
@@ -388,6 +415,10 @@ def test_table_and_pipeline_are_told_apart():
         f"ENCRYPTION_KEY={BODY}",
         f'SIGNING_KEY: "{BODY}"',
         f"encryption_key: {BODY}",
+        f"PUBLISH_KEY={BODY}",
+        f"PUBLISHER_KEY={BODY}",
+        f"PUBLISH_SIGNING_KEY={BODY}",
+        f"REPUBLIC_KEY={BODY}",
         f"signing_key = '{BODY}'",
         f'{{"FERNET_KEY": "{BODY}="}}',
         f"APP_KEY={BODY}/+==",
@@ -404,6 +435,8 @@ def test_key_names(text):
     [
         f"VAPID_PUBLIC_KEY={BODY}",
         f"STRIPE_PUBLISHABLE_KEY={BODY}",
+        f"PUBLIC_SIGNING_KEY={BODY}",
+        f"public_encryption_key: {BODY}",
         f"cache_key = {BODY}",
         f"primary_key: {BODY}",
         "ENCRYPTION_KEY=<a value with 32 bytes>",
@@ -417,6 +450,8 @@ def test_key_names(text):
 )
 def test_key_near_misses(text):
     assert not rules(text)
+    name, value = re.split(r"\s*[=:]\s*", text, maxsplit=1)
+    check({"metadata": {name: value}})
 
 
 def test_finding_names_the_line_of_the_command():
@@ -464,6 +499,9 @@ UNITS = [
     "| secrets import |\n",
     "|---|\n| secrets import |\n",
     "secrets -a ",
+    "secrets " + "-a a " * 12,
+    'secrets -a "',
+    "secrets import <<X; ",
 ]
 
 

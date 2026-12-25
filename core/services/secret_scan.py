@@ -214,7 +214,7 @@ def _names_a_password(name: str) -> bool:
 def _assigned(match: re.Match, is_password: bool) -> bool:
     """Does this `name: value` hold a secret?"""
     if is_password and (quoted := _quoted_value(match)) is not None:
-        return not _DESCRIBES.search(match["rest"]) and _is_password_value(quoted)
+        return _is_password_value(quoted) and not _DESCRIBES.search(match["rest"])
     value, after = match["value"], match["after"]
     has_digit = _DIGIT.search(value) is not None
     if len(value) < (6 if is_password else 8) or not (has_digit or is_password):
@@ -274,9 +274,25 @@ _PAIR = (
     rb"(?P<outer>[\"']?)" + _NAME + rb"=(?P<inner>[\"']?)" + _REFERENCE + rb"(?P=inner)(?P=outer)"
 ) + _END
 
+# One shell word, quoted or not
+_WORD = (
+    rb"(?:\"[^\"\r\n]{0,200}+\"|'[^'\r\n]{0,200}+'|\$\([^()\r\n]{0,200}+\)|\\[^\r\n]"
+    rb"|[^\s;&|\"'`\\])++"
+)
+# Flags may stand between the two words. A flag's value is never read as `secrets`,
+# so that `secrets -a secrets set` is found at the second one.
 _SECRETS_COMMAND = re.compile(
-    rb"(?<![\w-])secrets(?:" + _GAP + rb"--?[\w=./-]{1,100}+(?:" + _GAP + rb"(?!(?:set|import)\b)"
-    rb"[\w./<>$-]{1,100}+)?+){0,4}+" + _GAP + rb"(?P<verb>set|import)(?![\w-])"
+    rb"(?<![\w-])secrets[\"']?(?:"
+    + _GAP
+    + rb"-[\w-]{0,60}+(?:="
+    + _WORD
+    + rb")?+(?:"
+    + _GAP
+    + rb"(?!-|[\"']?(?:set|import|secrets)(?![\w-]))"
+    + _WORD
+    + rb")?+){0,12}+"
+    + _GAP
+    + rb"(?P<quote>[\"']?)(?P<verb>set|import)(?P=quote)(?![\w-])"
 )
 # Every argument that is certainly harmless; reading stops at the first other one
 _CLEAN_ARGUMENTS = re.compile(
@@ -450,6 +466,12 @@ def _read_command(data: bytes, command: re.Match, floor: int) -> tuple[bool, int
         return False, after
     if documents:
         body = data.find(b"\n", after, limit) + 1
+        # The rest of this line runs too, and reading resumes below the documents.
+        # Refuse what would be missed: another secrets command, or a pipeline that
+        # goes on after them.
+        rest = _COMMENT.sub(b"", data[after:body]).rstrip()
+        if rest.endswith((b"|", b"\\")) or _SECRETS_COMMAND.search(data, after, max(body, after)):
+            return False, after
         end = _read_here_documents(data, body, limit, documents) if body else None
         return end is not None, end or after
     return True, after
@@ -483,9 +505,11 @@ _LETTER = re.compile(rb"[A-Za-z]")
 def _key_values(data: bytes):
     for match in _KEY_VALUE.finditer(data):
         value = match["value"]
-        name = re.search(rb"\w*\Z", data[max(match.start() - 60, 0) : match.start()])[0]
+        before = re.search(rb"\w*\Z", data[max(match.start() - 200, 0) : match.start()])[0]
+        parts = (before + match[0].split(b"=")[0].split(b":")[0]).upper().split(b"_")
         if not (
-            b"PUBLI" in name.upper()
+            b"PUBLIC" in parts
+            or b"PUBLISHABLE" in parts
             or match["after"]
             or not (_DIGIT.search(value) and _LETTER.search(value))
             or _is_placeholder(value)
