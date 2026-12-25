@@ -15,6 +15,7 @@ from django.conf import settings
 
 from core.localtime import local_date
 from core.services import identity_service, memory_service
+from core.services.secret_scan import safe_label
 from mcp_server.server import mcp
 
 # Per-section character budgets + total byte cap (fixed sections are never
@@ -63,7 +64,7 @@ async def onboard_agent(domain: str | None = None, client_name: str | None = Non
     conventions, connection info, and (if domain is given) that project's
     context, latest status, and recent checkpoints — in one call."""
     if domain is not None and not identity_service.DOMAIN_SLUG_RE.match(domain):
-        return f"Invalid domain slug: {domain!r} (allowed: [a-z0-9-]+)"
+        return f"Invalid domain slug: {safe_label(domain)!r} (allowed: [a-z0-9-]+)"
 
     missing: list[str] = []
     root = identity_service.identity_root()
@@ -175,7 +176,7 @@ async def sync_identity() -> str:
     root = identity_service.identity_root()
     if not root.is_dir():
         return (
-            f"Identity directory not found: {root}. The user should run "
+            f"Identity directory not found: {safe_label(root)}. The user should run "
             "`python manage.py init_identity` on the host."
         )
     try:

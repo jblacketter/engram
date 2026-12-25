@@ -26,6 +26,7 @@ from ingestion.obsidian_importer import import_vault
 from mcp_server.server import mcp
 from mcp_server.tools import ingest as mcp_ingest
 from mcp_server.tools import memory as mcp_memory
+from mcp_server.tools import onboard as mcp_onboard
 
 # Put together at run time so that secret scanners don't see a token here
 RANDOM_PART = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
@@ -127,6 +128,29 @@ def test_disallowed_domain_name_is_withheld(blocked):
         assert response.status_code == 403
         assert "(name withheld)" in response.json()["error"]
         blocked(response.json(), names_the_rule=False)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"content": 'password: "four words for testing"'},
+        {"content": "password: 'a bc de fg'"},
+        {"content": "x", "metadata": {"password": "four words for testing"}},
+        {"content": "x", "metadata": {"login": {"password": "a bc de fg"}}},
+    ],
+)
+def test_passphrases_with_spaces(fields, embed):
+    with pytest.raises(SecretFound, match="looks like a password"):
+        async_to_sync(memory_service.create_memory)(**fields)
+    embed.assert_not_called()
+    assert Memory.objects.count() == 0
+
+    old = store(**fields)
+    out = StringIO()
+    with pytest.raises(SystemExit):
+        call_command("scan_secrets", stdout=out)
+    assert f"{old.pk}  " in out.getvalue() and "looks like a password" in out.getvalue()
+    assert "words" not in out.getvalue() and "bc de" not in out.getvalue()
 
 
 # --- Files -------------------------------------------------------------------
@@ -346,6 +370,29 @@ def test_tagteam_ingest(tmp_path, blocked):
     blocked(report)
 
 
+def test_paths_in_command_and_tool_messages(tmp_path, settings, capsys):
+    missing = tmp_path / SECRET
+    settings.ENGRAM_IDENTITY_DIR = str(missing)
+    with pytest.raises(SystemExit):
+        call_command("sync_identity")
+    reply = async_to_sync(mcp_onboard.sync_identity.fn)()
+    assert "not found: (name withheld)" in reply
+    with pytest.raises(SystemExit):
+        call_command("ingest_tagteam_cycles", repo=str(missing))
+    replies = [
+        async_to_sync(mcp_onboard.onboard_agent.fn)(domain=SECRET),
+        call_command("init_identity"),  # creates the directory
+        call_command("init_identity"),
+        call_command("ingest_tagteam_cycles", repo=str(missing), domain="proj"),
+    ]
+    shown = capsys.readouterr()
+    assert "identity directory not found: (name withheld)" in shown.err
+    assert "not a readable directory: (name withheld)" in shown.err
+    assert "no rendered exports found under docs/handoffs/ in (name withheld)" in shown.out
+    assert "nothing to do, (name withheld)" in shown.out
+    assert RANDOM_PART not in shown.out + shown.err + reply + str(replies)
+
+
 def test_digest(embed):
     store(SECRET, access_count=5)
     out, err = StringIO(), StringIO()
@@ -412,16 +459,46 @@ def test_an_old_row_with_a_secret_is_not_sent_to_the_model(model):
     assert (memory.tags, memory.metadata) == ([], {})
 
 
-@pytest.mark.asyncio
-async def test_non_json_model_reply_is_not_logged(caplog):
-    from intelligence.llm_client import chat_json
+@pytest.fixture
+def ollama():
+    """Answer the tag and entity prompts at the HTTP level."""
+    replies = {"tags": '{"tags": ["good-tag"]}', "entities": '{"people": ["Ada Byron"]}'}
 
-    reply = httpx.Response(
-        200, json={"message": {"content": SECRET}}, request=httpx.Request("POST", "http://o")
-    )
-    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=reply):
-        assert await chat_json("s", "c") == {}
-    assert "non-JSON content (40 characters)" in caplog.text
+    async def post(self, url, json):
+        prompt = json["messages"][0]["content"]
+        text = replies["tags" if "tag extraction" in prompt else "entities"]
+        request = httpx.Request("POST", url)
+        return httpx.Response(200, json={"message": {"content": text}}, request=request)
+
+    with patch("httpx.AsyncClient.post", post):
+        yield replies
+
+
+@pytest.mark.parametrize("bad", ["tags", "entities"])
+def test_non_json_reply_with_a_secret_is_blocked_not_replaced(bad, ollama):
+    """The fallback has something to offer for both fields, and must not run."""
+    ollama[bad] = f"Sure! The key is {SECRET}"
+    memory = store("Grace Hopper deploys python python")
+    err = StringIO()
+    call_command("enrich", id=str(memory.pk), stdout=StringIO(), stderr=err)
+    assert "Blocked: the model reply looks like a GitHub token" in err.getvalue()
+    memory.refresh_from_db()
+    if bad == "tags":
+        assert memory.tags == []
+        assert memory.metadata["entities"]["people"] == ["Ada Byron"]
+    else:
+        assert memory.tags == ["good-tag"]
+        assert memory.metadata == {}
+
+
+def test_ordinary_non_json_reply_still_falls_back(ollama, caplog):
+    ollama["tags"] = "Sure! Here are some tags"
+    memory = store("python deploys python")
+    call_command("enrich", id=str(memory.pk), stdout=StringIO(), stderr=StringIO())
+    memory.refresh_from_db()
+    assert "python" in memory.tags
+    assert "non-JSON content (24 characters)" in caplog.text
+    assert "Here are some tags" not in caplog.text
 
 
 # --- Admin and scan_secrets --------------------------------------------------

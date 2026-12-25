@@ -16,6 +16,7 @@ from core.services.identity_service import (
     identity_root,
     safe_read,
 )
+from core.services.secret_scan import safe_label
 from mcp_server.server import mcp
 
 
@@ -87,5 +88,5 @@ def projects_index() -> str:
 def project_context(domain: str) -> str:
     """Canonical long-form context for one project domain."""
     if not DOMAIN_SLUG_RE.match(domain):
-        return f"Invalid domain slug: {domain!r} (allowed: [a-z0-9-]+)"
+        return f"Invalid domain slug: {safe_label(domain)!r} (allowed: [a-z0-9-]+)"
     return _read(f"projects/{domain}.md")

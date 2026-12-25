@@ -291,7 +291,8 @@ and try again.`
   OpenAI, Anthropic, Google, Stripe and others), JWTs, URLs with a password,
   `Authorization` headers, and assignments such as `password: letmein` or
   `API_KEY=...`.
-- **Not caught:** a password mentioned in a sentence, a token in a format we don't
+- **Not caught:** a password mentioned in a sentence, a passphrase with spaces and
+  no quotes around it, a token in a format we don't
   know with no name next to it, anything encoded or split up, and personal data.
   Treat this as a safety net.
 - **Documents:** one match blocks the whole file or page. In a batch or vault

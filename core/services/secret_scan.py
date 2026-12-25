@@ -147,6 +147,10 @@ _NOT_A_PASSWORD = frozenset(
     b"required optional string hidden redacted removed masked rotated unchanged missing invalid "
     b"incorrect expired disabled enabled unknown undefined password passwd passphrase".split()
 )
+# A quoted sentence about a password: "Enter your password", "stored in 1Password"
+_ABOUT_A_PASSWORD = re.compile(rb"(?i).*(?:password|passphrase)|(?:stored|kept|saved) in\b")
+_JOINED_IN_CODE = re.compile(rb"[\"'][ \t]*\+")
+_MAX_QUOTED = 1000
 
 
 def _is_example(random_part: bytes) -> bool:
@@ -162,8 +166,50 @@ def _is_placeholder(value: bytes) -> bool:
     )
 
 
+def _is_password_value(value: bytes) -> bool:
+    """Judge a complete value, spaces included, that a password field holds."""
+    value = value.strip()
+    words = value.split()
+    if len(value) < 6 or _PLACEHOLDER.match(value):
+        return False
+    if len(words) > 1:
+        return not (
+            words[0].lower().rstrip(b".,:!") in _NOT_A_PASSWORD
+            or _ABOUT_A_PASSWORD.match(b" ".join(words))
+            or _JOINED_IN_CODE.search(value)
+        )
+    if _is_placeholder(value) or (b"/" in value and _LOCATION.match(value)):
+        return False
+    if len(value) >= 8 and _DIGIT.search(value):
+        return True
+    return value.lower().rstrip(b".!") not in _NOT_A_PASSWORD and not _DOTTED_NAME.match(value)
+
+
+def _quoted_value(match: re.Match) -> bytes | None:
+    """The whole value between its quotes, if they close on the same line."""
+    quote = match["quote"]
+    if not quote:
+        return None
+    start = match.start("value")
+    end = match.string.find(quote, start, start + _MAX_QUOTED)
+    value = match.string[start:end] if end != -1 else b"\n"
+    return None if b"\n" in value or b"\r" in value else value
+
+
+def _names_a_password(name: str) -> bool:
+    """Is this the name of a field that holds a password?"""
+    data = name.encode("utf-8", "surrogatepass") + b"=value"
+    for position, is_password in _names(data.lower()):
+        match = _ASSIGNMENT.match(data, position)
+        if is_password and match and not _DESCRIBES.search(match["rest"]):
+            return True
+    return False
+
+
 def _assigned(match: re.Match, is_password: bool) -> bool:
     """Does this `name: value` hold a secret?"""
+    if is_password and (quoted := _quoted_value(match)) is not None:
+        return not _DESCRIBES.search(match["rest"]) and _is_password_value(quoted)
     value, after = match["value"], match["after"]
     has_digit = _DIGIT.search(value) is not None
     if len(value) < (6 if is_password else 8) or not (has_digit or is_password):
@@ -240,7 +286,8 @@ def find_secrets(text: str) -> list[Finding]:
 
 
 def _strings(value, name: str = ""):
-    """Every string in a JSON value, with `name=value` for what a key holds."""
+    """Every string in a JSON value, with `name=value` for what a key holds.
+    Password fields are left to _password_fields, which sees the whole value."""
     if isinstance(value, dict):
         for key, item in value.items():
             yield str(key)
@@ -249,7 +296,20 @@ def _strings(value, name: str = ""):
         for item in value:
             yield from _strings(item, name)
     elif value is not None:
-        yield f"{name}={value}" if name else str(value)
+        yield f"{name}={value}" if name and not _names_a_password(name) else str(value)
+
+
+def _password_fields(value, name: str = "") -> bool:
+    """Does any password field in a JSON value hold a password?"""
+    if isinstance(value, dict):
+        return any(_password_fields(item, str(key)) for key, item in value.items())
+    if isinstance(value, (list, tuple, set)):
+        return any(_password_fields(item, name) for item in value)
+    return (
+        value is not None
+        and _names_a_password(name)
+        and _is_password_value(str(value).encode("utf-8", "surrogatepass"))
+    )
 
 
 def collect(fields: dict) -> list[tuple[str, str]]:
@@ -264,6 +324,8 @@ def collect(fields: dict) -> list[tuple[str, str]]:
                 places.append((where, found.rule))
         else:
             rules = {f.rule for text in _strings(value) for f in find_secrets(text)}
+            if _password_fields(value):
+                rules.add("a password")
             places.extend((field, rule) for rule in sorted(rules))
     return places
 

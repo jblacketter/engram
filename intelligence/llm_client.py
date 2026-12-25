@@ -4,6 +4,8 @@ import logging
 import httpx
 from django.conf import settings
 
+from core.services import secret_scan
+
 logger = logging.getLogger(__name__)
 
 
@@ -16,7 +18,11 @@ async def chat_json(
     user_content: str,
     model: str | None = None,
 ) -> dict:
-    """Send a chat completion to Ollama and parse JSON from the response."""
+    """Send a chat completion to Ollama and parse JSON from the response.
+
+    Raises SecretFound if the reply holds something that looks like a secret,
+    whether or not it is valid JSON.
+    """
     model = model or settings.OLLAMA_CHAT_MODEL
     url = f"{settings.OLLAMA_BASE_URL}/api/chat"
 
@@ -44,6 +50,9 @@ async def chat_json(
     body = resp.json()
     content = body.get("message", {}).get("content", "")
 
+    # Before parsing: a reply that fails to parse would otherwise be dropped
+    # here, and the caller would fall back to its own extraction
+    secret_scan.check({"the model reply": content})
     try:
         return json.loads(content)
     except json.JSONDecodeError:

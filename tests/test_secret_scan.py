@@ -50,6 +50,10 @@ def test_known_formats(rule):
         "password: letmein",
         "password: correct-horse-battery",
         '{"password": "opensesame"}',
+        'password: "four words for testing"',
+        "password = 'a bc de fg'",
+        '{\\"password\\": \\"four words for testing\\"}',
+        'passphrase: "it\'s a long, odd (one)"',
         '{\\"password\\": \\"opensesame\\"}',
         "DB_PASSWORD=letmein",
         "**Password:** Summer2026",
@@ -71,6 +75,12 @@ def test_assignments(text):
     [
         "password: required for login",
         "- password: required",
+        'password: "required for login"',
+        'password: "Enter your password"',
+        'password: "stored in 1Password"',
+        'password: "<your password here>"',
+        'url = "password=\'" + pw + "\' and more"',
+        'password: "\nfour words for testing"',
         "the password is stored in 1Password",
         "password=os.environ['DB1_PASSWORD']",
         "password = form.password",
@@ -104,12 +114,17 @@ def test_check_covers_nested_metadata_keys_and_tags():
         ({"metadata": {secret: 1}}, "metadata"),
         ({"metadata": {"login": {"password": "opensesame"}}}, "metadata"),
         ({"metadata": {"password": ["opensesame"]}}, "metadata"),
+        ({"metadata": {"password": "four words for testing"}}, "metadata"),
+        ({"metadata": {"a": [{"db_password": "a bc de\nfg"}]}}, "metadata"),
         ({"content": f"one\ntwo\n{secret}"}, "content line 3"),
     ]:
         with pytest.raises(SecretFound) as caught:
             check(fields)
         assert str(caught.value).startswith(f"Blocked: {where} looks like a")
-        assert secret not in str(caught.value) and "opensesame" not in str(caught.value)
+        assert secret not in str(caught.value) and "words" not in str(caught.value)
+        assert "opensesame" not in str(caught.value)
+    for value in ("required for login", "stored in 1Password", "<secret>", "", None, True):
+        check({"metadata": {"password": value, "password_file": "/run/secrets/a b"}})
     check({"content": "clean", "tags": None, "metadata": {"n": 1, "ok": True, "none": None}})
 
 
@@ -150,6 +165,8 @@ UNITS = [
     "password",
     "password=",
     "password=${a}",
+    'password="',
+    "password=\"$ a password='",
     "token=abcdefghij",
     "token_",
     "eyJ",

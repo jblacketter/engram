@@ -4,6 +4,7 @@ from asgiref.sync import async_to_sync
 from django.core.management.base import BaseCommand
 
 from core.services import tagteam_ingest
+from core.services.secret_scan import safe_label
 
 
 class Command(BaseCommand):
@@ -26,13 +27,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         repo = Path(options["repo"]).expanduser()
         if not repo.is_dir():
-            self.stderr.write(f"not a readable directory: {repo}")
+            self.stderr.write(f"not a readable directory: {safe_label(repo)}")
             raise SystemExit(1)
         report = async_to_sync(tagteam_ingest.ingest_repo)(repo, options["domain"])
         if report["files"] == 0:
             self.stdout.write(
                 self.style.WARNING(
-                    f"no rendered exports found under {repo}/docs/handoffs/ — "
+                    f"no rendered exports found under docs/handoffs/ in {safe_label(repo)}: "
                     "they may be absent or stale; refresh with "
                     "`tagteam cycle render --phase <phase> --type <plan|impl>`"
                 )

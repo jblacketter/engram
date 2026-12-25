@@ -2,6 +2,7 @@ from asgiref.sync import async_to_sync
 from django.core.management.base import BaseCommand
 
 from core.services import identity_service
+from core.services.secret_scan import safe_label
 
 
 class Command(BaseCommand):
@@ -31,7 +32,7 @@ class Command(BaseCommand):
         root = identity_service.identity_root()
         if not root.is_dir():
             self.stderr.write(
-                f"identity directory not found: {root} — run `python manage.py init_identity` first"
+                f"identity directory not found: {safe_label(root)}. Run `python manage.py init_identity` first"
             )
             raise SystemExit(1)
         try:
