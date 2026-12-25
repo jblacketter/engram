@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from rest_framework.test import APIClient
 
 from core.models import Memory
 from core.services import search_service
@@ -83,8 +84,19 @@ class TestHybridSearch:
         await _create_memory("JavaScript code", tags=["javascript", "code"])
 
         results = await search_service.search("code", tags=["python"])
-        for r in results:
-            assert "python" in r["tags"]
+        assert [r["tags"] for r in results] == [["python", "code"]]
+
+    @pytest.mark.asyncio
+    async def test_json_columns_are_decoded(self):
+        memory = await _create_memory("Decoded memory", tags=["domain:a", 'quo"te'])
+        memory.metadata = {"nested": {"n": [1, None]}}
+        await memory.asave()
+        await _create_memory("Bare memory")
+
+        results = {r["content"]: r for r in await search_service.search("memory")}
+        assert results["Decoded memory"]["tags"] == ["domain:a", 'quo"te']
+        assert results["Decoded memory"]["metadata"] == {"nested": {"n": [1, None]}}
+        assert (results["Bare memory"]["tags"], results["Bare memory"]["metadata"]) == ([], {})
 
     @pytest.mark.asyncio
     async def test_search_filters_by_date_range(self):
@@ -130,3 +142,12 @@ class TestHybridSearch:
         # Both should return results (the memory matches both ways)
         assert isinstance(results_sem, list)
         assert isinstance(results_kw, list)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_search_api_returns_real_tags_and_metadata():
+    Memory.objects.create(
+        content="API memory", embedding=FAKE_768, tags=["domain:a"], metadata={"k": "v"}
+    )
+    response = APIClient().post("/api/search/", {"query": "memory"}, format="json")
+    assert [(r["tags"], r["metadata"]) for r in response.json()] == [(["domain:a"], {"k": "v"})]
