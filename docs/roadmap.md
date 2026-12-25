@@ -375,15 +375,16 @@ Decisions recorded 2026-07-11:
 
 ---
 
-### Phase 14: Status Dashboard & Usability (candidate — not yet planned)
-- **Status:** Not Started
-- **Dependencies:** Phase 13; shaped by adoption-trial feedback
-- **Description:** Surface the agent-OS layer in the UI. The existing React dashboard shows raw memories/analytics but none of the revival-layer concepts. Captured from the human's feedback 2026-07-12: "md documents in locations outside the project are awkward — we might have to build some kind of dashboard to make this more useful."
-- **Key Deliverables (sketch, to be planned via /handoff):**
-  - Project-status view: latest snapshot + checkpoint timeline per domain
-  - Identity/context management: view (and possibly edit) `~/.engram/identity` files from the dashboard, addressing the out-of-project-markdown friction
-  - Agent-key and digest visibility; adoption-log surfacing
-- **Verify:** daily status review happens in the dashboard instead of raw file/tool spelunking
+### Phase 14: Status Dashboard
+- **Status:** Complete
+- **Dependencies:** Phase 13
+- **Description:** Surface the agent-OS layer in the React dashboard, and let the owner edit identity files there. Prompted by the human's feedback on 2026-07-12: "md documents in locations outside the project are awkward." Plan: `docs/phases/status-dashboard.md`.
+- **Key Deliverables:**
+  - Projects view: latest snapshot and checkpoint timeline per domain
+  - Identity view: see, edit, create and sync `~/.engram/identity` files; read-only where the mount is
+  - Agent-key metadata and digest visibility
+  - Owner-only guard on every new endpoint
+- **Verify:** daily status review and identity edits happen in the dashboard instead of raw files and tools
 
 ---
 

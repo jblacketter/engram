@@ -28,7 +28,7 @@ Engram is a personal knowledge base that stores your notes, conversations, docum
 - **REST API** — Full CRUD + search, with OpenAPI docs at `/api/docs/`
 - **Multi-format Ingestion** — Ingest PDFs, DOCX, TXT, Markdown, URLs, and Obsidian vaults
 - **Auto-Enrichment** — Optional LLM-powered tagging, entity extraction, and memory decay
-- **React Dashboard** — Browse, search, and visualize your memory graph
+- **React Dashboard**: project status, identity editing, search, and your memory graph
 - **Privacy-First** — Runs 100% locally with Ollama; no data leaves your machine
 - **Pluggable Embeddings** — Ollama (default, free), OpenRouter, or bring your own provider
 

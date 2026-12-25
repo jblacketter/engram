@@ -126,6 +126,19 @@ ENGRAM_IDENTITY_CLOUD_EMBED = os.getenv("ENGRAM_IDENTITY_CLOUD_EMBED", "").lower
 ENGRAM_PUBLIC_REST_URL = os.getenv("ENGRAM_PUBLIC_REST_URL", "http://localhost:8000/api")
 ENGRAM_PUBLIC_MCP_URL = os.getenv("ENGRAM_PUBLIC_MCP_URL", "http://localhost:8080/mcp")
 
+# Dashboard (Phase 14). Origins the Vite dev server is opened from.
+DASHBOARD_DEV_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "DASHBOARD_DEV_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
+]
+# Lets keyless loopback callers use owner-only endpoints. Deliberately not an
+# env var: only settings/development.py turns it on. A reverse proxy on the
+# same host is loopback too, so this must stay off in any deployment.
+DASHBOARD_ALLOW_ANONYMOUS_LOOPBACK = False
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "api.authentication.APIKeyAuthentication",

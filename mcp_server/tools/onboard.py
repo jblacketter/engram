@@ -177,7 +177,10 @@ async def sync_identity() -> str:
             f"Identity directory not found: {root}. The user should run "
             "`python manage.py init_identity` on the host."
         )
-    report = await identity_service.sync(root)
+    try:
+        report = await identity_service.sync(root)
+    except identity_service.IdentitySyncBusy as exc:
+        return str(exc)
     lines = []
     for outcome in (
         "created",
