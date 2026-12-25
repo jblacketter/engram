@@ -52,6 +52,8 @@ services:
       POSTGRES_HOST: db
       OLLAMA_BASE_URL: http://ollama:11434
       ENGRAM_IDENTITY_DIR: /identity
+      # nginx reaches this container over the compose network; the port is not published
+      MCP_HOST: 0.0.0.0
     volumes:
       - ${ENGRAM_IDENTITY_HOST_DIR:-~/.engram/identity}:/identity:ro
     depends_on:

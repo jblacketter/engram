@@ -108,6 +108,10 @@ OPENROUTER_EMBED_MODEL = os.getenv("OPENROUTER_EMBED_MODEL", "openai/text-embedd
 
 # MCP Server
 MCP_API_KEY = os.getenv("MCP_API_KEY", "")
+# Loopback unless told otherwise: without a key, anyone who can reach the MCP
+# server can read and delete every memory. "or", because an empty host would
+# mean every interface.
+MCP_HOST = os.getenv("MCP_HOST") or "127.0.0.1"
 
 # REST API
 REST_API_KEY = os.getenv("REST_API_KEY", "")
